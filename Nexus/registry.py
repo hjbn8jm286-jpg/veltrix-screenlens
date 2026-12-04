@@ -41,8 +41,21 @@ RESTRICTED_CAPABILITIES = frozenset({
     "vos.ipc_write",
 })
 
+# Chapter 4 unified 7-state plugin lifecycle (CONGRESSUS 0.0.6).
+PLUGIN_LIFECYCLE_STATES = (
+    "REGISTERED",
+    "APPROVAL_PENDING",
+    "INSTALLED",
+    "AUTHORIZED",
+    "ACTIVE",
+    "SUSPENDED",
+    "UNINSTALLED",
+)
+
+EXTERNAL_BRIDGE_PLUGIN_KINDS = frozenset({"mcp_server", "api_adapter", "external_agent"})
+
 # AURUM IV hard privacy boundary (consistent with Romantica C1 / SHARED.md).
-FORBIDDEN_PRIVACY_DOMAINS = frozenset({"aurum.private_chat", "aurum.private_keys"})
+FORBIDDEN_PRIVACY_DOMAINS = frozenset({"aurum.private_chat", "aurum.private_keys", "aurum.private_letters", "aurum.private_call"})
 
 
 class NexusPermissionError(PermissionError):
@@ -50,7 +63,7 @@ class NexusPermissionError(PermissionError):
 
 
 class NexusPluginHub:
-    """Unified Nexus registry + lifecycle engine delegating forged code plugins to Forge.PluginForge."""
+    """Unified Nexus registry + 7-state lifecycle engine delegating forged code plugins to Forge.PluginForge."""
 
     def __init__(
         self,
@@ -59,6 +72,8 @@ class NexusPluginHub:
         *,
         plugin_forge: PluginForge | None = None,
         disk_guard: DiskGuard | None = None,
+        bridge_policy_checker: Callable[[str, str, str], None] | None = None,
+        budget_meter: Callable[[str, str, int], None] | None = None,
     ):
         self.db_path = Path(db_path).resolve()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -68,11 +83,24 @@ class NexusPluginHub:
         self.forge = plugin_forge or PluginForge(
             self.root / "forged.db", self.root / "forged-store", disk_guard=self.disk
         )
+        self._bridge_policy_checker = bridge_policy_checker
+        self._budget_meter = budget_meter
+        self._plugin_budgets: dict[str, dict[str, int]] = {}
         self.lock = threading.RLock()
         self._local_handlers: dict[tuple[str, str], Callable[[str, dict], Any]] = {}
         self.db = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self._init_schema()
+
+    def set_bridge_policy_checker(self, checker: Callable[[str, str, str], None] | None) -> None:
+        """Attach a Veltrix Bridge SBA boundary checker enforced on external plugin calls."""
+        self._bridge_policy_checker = checker
+
+    def set_plugin_budget(self, plugin_id: str, max_calls: int, *, budget_id: str = "") -> dict:
+        """Bind a per-plugin execution budget cap (integrates with VTX budgeting)."""
+        with self.lock:
+            self._plugin_budgets[plugin_id] = {"limit": int(max_calls), "used": 0, "budget_id": budget_id}
+            return dict(self._plugin_budgets[plugin_id])
 
     def close(self) -> None:
         with self.lock:
@@ -138,8 +166,51 @@ class NexusPluginHub:
                     elapsed_seconds REAL NOT NULL,
                     created_at REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS nexus_lifecycle_audit (
+                    audit_id TEXT PRIMARY KEY,
+                    plugin_id TEXT NOT NULL,
+                    version TEXT NOT NULL,
+                    from_state TEXT NOT NULL,
+                    to_state TEXT NOT NULL,
+                    actor TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                );
                 """
             )
+            cols = {r[1] for r in self.db.execute("PRAGMA table_info(nexus_plugins)").fetchall()}
+            if "lifecycle_state" not in cols:
+                self.db.execute("ALTER TABLE nexus_plugins ADD COLUMN lifecycle_state TEXT NOT NULL DEFAULT 'REGISTERED'")
+
+    def _record_lifecycle(
+        self,
+        plugin_id: str,
+        version: str,
+        to_state: str,
+        *,
+        actor: str = "nexus-governance",
+        reason: str = "",
+    ) -> None:
+        if to_state not in PLUGIN_LIFECYCLE_STATES:
+            raise ValueError(f"Invalid lifecycle state: {to_state}")
+        now = time.time()
+        row = self.db.execute(
+            "SELECT lifecycle_state FROM nexus_plugins WHERE plugin_id=? AND version=?",
+            (plugin_id, version),
+        ).fetchone()
+        prev = row["lifecycle_state"] if row else "NONE"
+        self.db.execute(
+            "UPDATE nexus_plugins SET lifecycle_state=?, updated_at=? WHERE plugin_id=? AND version=?",
+            (to_state, now, plugin_id, version),
+        )
+        self.db.execute(
+            """
+            INSERT INTO nexus_lifecycle_audit
+            (audit_id, plugin_id, version, from_state, to_state, actor, reason, created_at)
+            VALUES (?,?,?,?,?,?,?,?)
+            """,
+            (f"nla-{secrets.token_hex(6)}", plugin_id, version, prev, to_state, actor, reason[:240], now),
+        )
 
     @staticmethod
     def _validate_kind(kind: str) -> None:
@@ -226,6 +297,13 @@ class NexusPluginHub:
                     (plugin_id, version, prev_ver if prev_ver != version else None, now),
                 )
             self._local_handlers[(plugin_id, version)] = handler
+            self._record_lifecycle(
+                plugin_id,
+                version,
+                "ACTIVE" if auto_install else "REGISTERED",
+                actor=author_agent_id,
+                reason="register_service_plugin",
+            )
         return {
             "plugin_id": plugin_id,
             "version": version,
@@ -235,6 +313,7 @@ class NexusPluginHub:
             "source_sha256": digest,
             "installed": bool(auto_install),
             "state": "enabled" if auto_install else "registered",
+            "lifecycle_state": "ACTIVE" if auto_install else "REGISTERED",
         }
 
     def register_forged_plugin(
@@ -296,6 +375,13 @@ class NexusPluginHub:
                 """,
                 (manifest["pluginID"], manifest["version"], prev_ver if prev_ver != manifest["version"] else None, now),
             )
+            self._record_lifecycle(
+                manifest["pluginID"],
+                manifest["version"],
+                "INSTALLED",
+                actor=verifier_agent_id,
+                reason="register_forged_plugin_verified",
+            )
         return {
             "plugin_id": manifest["pluginID"],
             "version": manifest["version"],
@@ -305,6 +391,7 @@ class NexusPluginHub:
             "authored": authored,
             "verified": verified,
             "state": "enabled",
+            "lifecycle_state": "INSTALLED",
             "simulated": False,
         }
 
@@ -354,6 +441,7 @@ class NexusPluginHub:
                 "author_agent_id": r["author_agent_id"],
                 "source_sha256": r["source_sha256"],
                 "state": r["state"],
+                "lifecycle_state": r["lifecycle_state"] if "lifecycle_state" in r.keys() else ("ACTIVE" if r["installed"] else "REGISTERED"),
                 "installed": bool(r["installed"]),
             })
         return results
@@ -387,12 +475,14 @@ class NexusPluginHub:
                 (rid, plugin_id, version, requester_app_id, requester_agent_id,
                  str(reason)[:300], "pending", None, now, now),
             )
+            self._record_lifecycle(plugin_id, version, "APPROVAL_PENDING", actor=requester_agent_id, reason=reason)
         return {
             "request_id": rid,
             "plugin_id": plugin_id,
             "version": version,
             "requester_app_id": requester_app_id,
             "state": "pending",
+            "lifecycle_state": "APPROVAL_PENDING",
         }
 
     def approve_install(self, request_id: str, approver: str, *, grant_capabilities: list[str] | None = None) -> dict:
@@ -439,6 +529,9 @@ class NexusPluginHub:
                 """,
                 (req["requester_app_id"], req["plugin_id"], json.dumps(sorted(set(caps))), approver, now),
             )
+            self._record_lifecycle(req["plugin_id"], req["version"], "INSTALLED", actor=approver, reason="approved_install")
+            self._record_lifecycle(req["plugin_id"], req["version"], "AUTHORIZED", actor=approver, reason=f"granted:{req['requester_app_id']}")
+            self._record_lifecycle(req["plugin_id"], req["version"], "ACTIVE", actor=approver, reason="activated_post_approval")
         return {
             "request_id": request_id,
             "plugin_id": req["plugin_id"],
@@ -447,6 +540,7 @@ class NexusPluginHub:
             "granted_capabilities": sorted(set(caps)),
             "approver": approver,
             "state": "approved",
+            "lifecycle_state": "ACTIVE",
         }
 
     def authorize_app(
@@ -483,7 +577,47 @@ class NexusPluginHub:
                 """,
                 (app_id, plugin_id, json.dumps(sorted(req_caps)), granted_by, now),
             )
-        return {"app_id": app_id, "plugin_id": plugin_id, "allowed_capabilities": sorted(req_caps), "granted_by": granted_by}
+            self._record_lifecycle(plugin_id, row["active_version"], "AUTHORIZED", actor=granted_by, reason=f"authorize:{app_id}")
+            self._record_lifecycle(plugin_id, row["active_version"], "ACTIVE", actor=granted_by, reason="ready_for_invocation")
+        return {"app_id": app_id, "plugin_id": plugin_id, "allowed_capabilities": sorted(req_caps), "granted_by": granted_by, "lifecycle_state": "ACTIVE"}
+
+    def suspend_plugin(self, plugin_id: str, *, actor: str = "nexus-governance", reason: str = "suspended") -> dict:
+        """Transition an active plugin to SUSPENDED, immediately blocking invocations."""
+        now = time.time()
+        with self.lock, self.db:
+            act = self.db.execute("SELECT active_version FROM nexus_active_versions WHERE plugin_id=?", (plugin_id,)).fetchone()
+            if not act:
+                raise KeyError(f"Plugin '{plugin_id}' has no active version")
+            ver = act["active_version"]
+            self.db.execute(
+                "UPDATE nexus_plugins SET state='suspended', updated_at=? WHERE plugin_id=? AND version=?",
+                (now, plugin_id, ver),
+            )
+            self._record_lifecycle(plugin_id, ver, "SUSPENDED", actor=actor, reason=reason)
+        return {"plugin_id": plugin_id, "version": ver, "state": "suspended", "lifecycle_state": "SUSPENDED"}
+
+    def resume_plugin(self, plugin_id: str, *, actor: str = "nexus-governance", reason: str = "resumed") -> dict:
+        """Resume a SUSPENDED plugin back to ACTIVE."""
+        now = time.time()
+        with self.lock, self.db:
+            act = self.db.execute("SELECT active_version FROM nexus_active_versions WHERE plugin_id=?", (plugin_id,)).fetchone()
+            if not act:
+                raise KeyError(f"Plugin '{plugin_id}' has no active version")
+            ver = act["active_version"]
+            self.db.execute(
+                "UPDATE nexus_plugins SET state='enabled', updated_at=? WHERE plugin_id=? AND version=?",
+                (now, plugin_id, ver),
+            )
+            self._record_lifecycle(plugin_id, ver, "ACTIVE", actor=actor, reason=reason)
+        return {"plugin_id": plugin_id, "version": ver, "state": "enabled", "lifecycle_state": "ACTIVE"}
+
+    def lifecycle_history(self, plugin_id: str) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT * FROM nexus_lifecycle_audit WHERE plugin_id=? ORDER BY created_at ASC",
+                (plugin_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
 
     def invoke(
         self,
@@ -494,7 +628,9 @@ class NexusPluginHub:
         capability: str,
         payload: dict | None = None,
     ) -> dict:
-        """Invoke an installed, authorized Nexus plugin (service handler or Forge sandbox)."""
+        """Invoke an installed, authorized Nexus plugin (enforcing 7-state lifecycle, Bridge SBA, and budget)."""
+        if caller_app_id in {"aurum-iv", "aurum_iv"}:
+            raise NexusPermissionError("AURUM IV hard isolation: Nexus plugins cannot execute for AURUM IV")
         with self.lock:
             act = self.db.execute(
                 "SELECT active_version FROM nexus_active_versions WHERE plugin_id=?", (plugin_id,)
@@ -506,7 +642,9 @@ class NexusPluginHub:
                 "SELECT * FROM nexus_plugins WHERE plugin_id=? AND version=?", (plugin_id, ver)
             ).fetchone()
             if not plug or plug["state"] != "enabled" or not plug["installed"]:
-                raise NexusPermissionError(f"Plugin '{plugin_id}@{ver}' is disabled or uninstalled")
+                raise NexusPermissionError(f"Plugin '{plugin_id}@{ver}' is disabled, suspended, or uninstalled")
+            if "lifecycle_state" in plug.keys() and plug["lifecycle_state"] in {"SUSPENDED", "UNINSTALLED"}:
+                raise NexusPermissionError(f"Plugin '{plugin_id}@{ver}' lifecycle_state={plug['lifecycle_state']} blocks invocation")
             grant = self.db.execute(
                 "SELECT allowed_capabilities_json FROM nexus_app_grants WHERE app_id=? AND plugin_id=?",
                 (caller_app_id, plugin_id),
@@ -518,6 +656,18 @@ class NexusPluginHub:
             raise NexusPermissionError(
                 f"App '{caller_app_id}' lacks capability '{capability}' on plugin '{plugin_id}' (allowed={sorted(allowed_caps)})"
             )
+        # Bridge SBA boundary enforcement for external plugins (Chapter 4)
+        if plug["kind"] in EXTERNAL_BRIDGE_PLUGIN_KINDS and self._bridge_policy_checker is not None:
+            self._bridge_policy_checker(plugin_id, plug["kind"], caller_app_id)
+        # Per-plugin resource budget guard (Chapter 4 & 14)
+        with self.lock:
+            pb = self._plugin_budgets.get(plugin_id)
+            if pb is not None:
+                if pb["used"] + 1 > pb["limit"]:
+                    raise ResourceLimitError(f"Plugin '{plugin_id}' budget exhausted ({pb['used']}/{pb['limit']})")
+                pb["used"] += 1
+        if self._budget_meter is not None:
+            self._budget_meter(plugin_id, caller_agent_id, 1)
 
         started = time.monotonic()
         if plug["runtime_mode"] == "forge_sandbox":
@@ -598,17 +748,20 @@ class NexusPluginHub:
     def uninstall(self, plugin_id: str, *, actor: str = "nexus-governance") -> dict:
         now = time.time()
         with self.lock, self.db:
-            cur = self.db.execute(
+            rows = self.db.execute("SELECT version FROM nexus_plugins WHERE plugin_id=?", (plugin_id,)).fetchall()
+            if not rows:
+                raise KeyError(f"Unknown plugin '{plugin_id}'")
+            self.db.execute(
                 "UPDATE nexus_plugins SET state='uninstalled', installed=0, updated_at=? WHERE plugin_id=?",
                 (now, plugin_id),
             )
-            if cur.rowcount == 0:
-                raise KeyError(f"Unknown plugin '{plugin_id}'")
+            for r in rows:
+                self._record_lifecycle(plugin_id, r["version"], "UNINSTALLED", actor=actor, reason="uninstall")
             self.db.execute("DELETE FROM nexus_active_versions WHERE plugin_id=?", (plugin_id,))
             self.db.execute("DELETE FROM nexus_app_grants WHERE plugin_id=?", (plugin_id,))
             for key in [k for k in self._local_handlers if k[0] == plugin_id]:
                 self._local_handlers.pop(key, None)
-        return {"plugin_id": plugin_id, "state": "uninstalled", "actor": actor}
+        return {"plugin_id": plugin_id, "state": "uninstalled", "lifecycle_state": "UNINSTALLED", "actor": actor}
 
     def snapshot(self) -> dict:
         with self.lock:

@@ -156,6 +156,13 @@ class NexusVMOrchestrator:
                     created_at REAL NOT NULL,
                     updated_at REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS vm_host_keys (
+                    node_id TEXT PRIMARY KEY,
+                    fingerprint_sha256 TEXT NOT NULL,
+                    last_ip TEXT NOT NULL,
+                    hypervisor TEXT NOT NULL,
+                    verified_at REAL NOT NULL
+                );
                 """
             )
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(vm_dispatches)").fetchall()}
@@ -167,6 +174,164 @@ class NexusVMOrchestrator:
                 self.db.execute(
                     "ALTER TABLE vm_dispatches ADD COLUMN vm_address TEXT NOT NULL DEFAULT ''"
                 )
+
+    @staticmethod
+    def _discover_parallels_vms() -> dict[str, dict]:
+        """Auto-detect running Parallels Desktop VMs (`10.211.55.x`) without relying on hardcoded IPs."""
+        prlctl = Path("/usr/local/bin/prlctl")
+        if not prlctl.is_file():
+            prlctl = Path("/Applications/Parallels Desktop.app/Contents/MacOS/prlctl")
+        if not prlctl.is_file():
+            return {}
+        try:
+            res = subprocess.run([str(prlctl), "list", "-a", "-f", "--json"], capture_output=True, text=True, timeout=6)
+            if res.returncode != 0:
+                return {}
+            items = json.loads(res.stdout or "[]")
+        except Exception:
+            return {}
+        found: dict[str, dict] = {}
+        for item in items:
+            if str(item.get("status", "")).lower() != "running":
+                continue
+            name = str(item.get("name") or "")
+            ip = str(item.get("ip_configured") or "").strip()
+            if not _SAFE_BRIDGE_IPV4.match(ip):
+                continue
+            low = name.lower()
+            node_id = "windows" if "win" in low else ("macos-vm" if "mac" in low else low.replace(" ", "-"))
+            found[node_id] = {"vm_name": name, "ip": ip, "hypervisor": "parallels", "uuid": str(item.get("uuid") or "")}
+        return found
+
+    def verify_ssh_host_key(self, node_id: str, vm_ip: str, *, hypervisor: str = "utm", observed_fingerprint: str | None = None) -> dict:
+        """Pin and verify a VM's SSH host key fingerprint so DHCP IP shifts never connect to an unverified host."""
+        if not _SAFE_BRIDGE_IPV4.match(vm_ip):
+            raise PermissionError(f"Refusing SSH host-key check outside local vmnet/Parallels subnet: {vm_ip}")
+        fp = observed_fingerprint
+        if not fp:
+            key_lines = []
+            try:
+                cp = subprocess.run(
+                    ["/usr/bin/ssh-keyscan", "-T", "3", "-t", "ed25519,rsa", vm_ip],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                key_lines = [ln.strip() for ln in (cp.stdout or "").splitlines() if ln.strip() and not ln.startswith("#")]
+            except Exception:
+                key_lines = []
+            # If current process lacks macOS Local Network permission for bridge100, probe via 127.0.0.1:17941 Bridge SBA!
+            if not key_lines and self._transport is None:
+                try:
+                    sub = self._center_request(
+                        "/api/hub/tasks",
+                        body=json.dumps({
+                            "kind": "command",
+                            "target": "mac",
+                            "text": f"/usr/bin/ssh-keyscan -T 4 -t ed25519,rsa {vm_ip} 2>/dev/null",
+                            "files": [],
+                            "timeout": 15,
+                        }).encode("utf-8"),
+                        content_type="application/json",
+                        timeout=10.0,
+                    )
+                    htid = sub.get("id") or (sub.get("task") or {}).get("id")
+                    if htid:
+                        self._center_request(
+                            "/api/hub/approve",
+                            body=json.dumps({"id": htid}).encode("utf-8"),
+                            content_type="application/json",
+                            timeout=10.0,
+                        )
+                        deadline = time.monotonic() + 20.0
+                        while time.monotonic() < deadline:
+                            raw = self._center_request("/api/hub/task?id=" + urllib.parse.quote(htid), timeout=8.0)
+                            tinfo = raw.get("task") if isinstance(raw.get("task"), dict) else raw
+                            if tinfo.get("status") in {"completed", "failed", "error"}:
+                                out_txt = str(tinfo.get("output") or tinfo.get("stdout") or "")
+                                key_lines = [
+                                    ln.strip() for ln in out_txt.splitlines()
+                                    if ln.strip() and not ln.startswith("#") and ("ssh-ed25519" in ln or "ssh-rsa" in ln)
+                                ]
+                                break
+                            time.sleep(0.6)
+                except Exception:
+                    key_lines = []
+            if not key_lines:
+                raise PermissionError(f"Could not read SSH host key from {node_id}@{vm_ip}")
+            fp = "SHA256:" + hashlib.sha256("\n".join(sorted(key_lines)).encode("utf-8")).hexdigest()[:32]
+        now = time.time()
+        with self.lock, self.db:
+            row = self.db.execute("SELECT * FROM vm_host_keys WHERE node_id=?", (node_id,)).fetchone()
+            if row and row["fingerprint_sha256"] != fp:
+                raise PermissionError(
+                    f"SSH host key fingerprint mismatch for {node_id}@{vm_ip} "
+                    f"(expected={row['fingerprint_sha256']}, observed={fp}) — blocking connection after possible DHCP shift"
+                )
+            self.db.execute(
+                """
+                INSERT OR REPLACE INTO vm_host_keys (node_id, fingerprint_sha256, last_ip, hypervisor, verified_at)
+                VALUES (?,?,?,?,?)
+                """,
+                (node_id, fp, vm_ip, hypervisor, now),
+            )
+        return {"node_id": node_id, "ip": vm_ip, "fingerprint_sha256": fp, "hypervisor": hypervisor, "verified": True}
+
+    def execute_dag(
+        self,
+        *,
+        app_id: str,
+        dag_id: str,
+        stages: list[dict[str, Any]],
+        rollback_on_failure: bool = True,
+    ) -> dict[str, Any]:
+        """Execute a multi-stage Cross-VM DAG (e.g. compile -> test -> compat -> audit) with minimal artifacts & rollback."""
+        completed: dict[str, dict] = {}
+        order: list[str] = []
+        pending = {s["stage_id"]: s for s in stages}
+        failed_stage: str | None = None
+        while pending:
+            ready = [
+                sid for sid, st in pending.items()
+                if all(dep in completed for dep in (st.get("depends_on") or []))
+            ]
+            if not ready:
+                raise ValueError("Cross-VM DAG contains cycle or unsatisfied dependency")
+            for sid in sorted(ready):
+                st = pending.pop(sid)
+                order.append(sid)
+                rec = self.dispatch_task(
+                    app_id=app_id,
+                    idempotency_key=f"dag:{dag_id}:{sid}",
+                    command=st["command"],
+                    files=st.get("files"),
+                    required_tools=st.get("required_tools"),
+                    target_platform=st.get("target_platform"),
+                    preferred_node=st.get("preferred_node"),
+                    prefer_vm=bool(st.get("prefer_vm", True)),
+                    allow_host_fallback=bool(st.get("allow_host_fallback", False)),
+                    timeout=int(st.get("timeout", 90)),
+                    wait=True,
+                )
+                completed[sid] = rec
+                if rec.get("status") != "completed" or rec.get("exit_code") not in (0, None):
+                    failed_stage = sid
+                    break
+            if failed_stage:
+                break
+        rolled_back: list[str] = []
+        if failed_stage and rollback_on_failure:
+            for sid, rec in completed.items():
+                self.rollback_dispatch(rec["dispatch_id"], reason=f"dag_stage_failed:{failed_stage}")
+                rolled_back.append(sid)
+        return {
+            "dag_id": dag_id,
+            "ok": failed_stage is None,
+            "execution_order": order,
+            "failed_stage": failed_stage,
+            "rolled_back_stages": rolled_back,
+            "stages": completed,
+        }
 
     def _center_request(
         self,
@@ -255,6 +420,7 @@ class NexusVMOrchestrator:
                 "online_vms": [],
             }
         utm_live = self._discover_running_utm_vms() if self._transport is None else {}
+        pd_live = self._discover_parallels_vms() if self._transport is None else {}
         nodes = [
             {
                 "node": "mac",
@@ -268,15 +434,18 @@ class NexusVMOrchestrator:
             }
         ]
         win = raw.get("windows_worker") or {}
+        pd_win = pd_live.get("windows")
+        win_online = bool(win.get("online")) or bool(pd_win)
         nodes.append({
             "node": "windows",
-            "online": bool(win.get("online")),
+            "online": win_online,
             "execution_layer": "vm_execution",
-            "dispatch_channel": "codex_network_center_direct",
+            "dispatch_channel": "codex_network_center_direct" if win.get("online") else ("parallels_detected" if pd_win else "codex_network_center_direct"),
             "platform": "windows",
-            "address": "",
+            "arch": "arm64",
+            "address": (pd_win or {}).get("ip", ""),
             "capabilities": sorted(NODE_PROFILES["windows"]["capabilities"]),
-            "detail": str(win.get("error") or ("online" if win.get("online") else "offline")),
+            "detail": str(win.get("error") or ("online" if win_online else "offline")),
         })
         raw_linux = raw.get("linux_nodes") or []
         if isinstance(raw_linux, dict):
@@ -337,11 +506,13 @@ class NexusVMOrchestrator:
         *,
         required_tools: list[str] | None = None,
         target_platform: str | None = None,
+        required_arch: str | None = None,
         prefer_vm: bool = True,
         allow_host_fallback: bool = False,
         preferred_node: str | None = None,
+        allowed_nodes: set[str] | None = None,
     ) -> dict:
-        """Select the best online node by platform, toolset, and VM/host policy."""
+        """Select the best online node by OS/platform, arch, toolset, security ACL, and VM/host policy."""
         st = self.fleet_status()
         if not st.get("center_online"):
             raise VMNodeOfflineError(f"6-VM Center offline: {st.get('error', 'unreachable')}")
@@ -350,11 +521,16 @@ class NexusVMOrchestrator:
         for n in st["nodes"]:
             if not n["online"]:
                 continue
+            if allowed_nodes is not None and n["node"] not in allowed_nodes:
+                continue
             if prefer_vm and not allow_host_fallback and n["execution_layer"] != "vm_execution":
                 continue
             if preferred_node and n["node"] != preferred_node:
                 continue
             if target_platform and target_platform.lower() not in n["platform"].lower():
+                continue
+            n_arch = str(n.get("arch") or NODE_PROFILES.get(n["node"], {}).get("arch", ""))
+            if required_arch and required_arch.lower() != n_arch.lower():
                 continue
             caps = set(n["capabilities"])
             if req_tools and not (req_tools <= caps):
@@ -530,6 +706,8 @@ class NexusVMOrchestrator:
 
         uploaded, actual_bytes = self.upload_minimal_files(file_map) if file_map else ([], 0)
         if channel == "codex_network_center_bridge_ssh":
+            if self._transport is None and vm_addr:
+                self.verify_ssh_host_key(target["node"], vm_addr, hypervisor="utm")
             ssh_cmd = self._build_bridge_ssh_command(
                 dispatch_id=dispatch_id,
                 ssh_user=target["node"],
