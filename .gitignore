@@ -1,0 +1,14 @@
+.build/
+dist/
+.DS_Store
+__pycache__/
+*.pyc
+Platform/*.sqlite*
+.genesis-runs/
+.dialogue-runs/
+
+Android/.gradle/
+Android/app/build/
+Android/local.properties
+Android/*.jks
+Android/build/

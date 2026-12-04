@@ -1,0 +1,7 @@
+"CFBundleDisplayName" = "ClassroomLens";
+"CFBundleName" = "ClassroomLens";
+"NSCameraUsageDescription" = "Show live classroom video from the selected camera.";
+"NSLocalNetworkUsageDescription" = "Discover and connect to nearby ClassroomLens devices.";
+"NSMicrophoneUsageDescription" = "Use the microphone for class recordings, spoken notes and captions. Enabling microphone sharing sends audio to the paired caption receiver.";
+"NSSpeechRecognitionUsageDescription" = "Transcribe classroom audio into notes or live captions on this device.";
+"NSAppleEventsUsageDescription" = "Convert imported Pages and Numbers documents into editable notes.";

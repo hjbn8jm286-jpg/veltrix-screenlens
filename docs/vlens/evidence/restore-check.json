@@ -1,0 +1,7 @@
+{
+  "status": "pass",
+  "commit": "fced4e46d22efe6f7807493e6e0a23dcb964597e",
+  "files_verified": 166,
+  "method": "clone standalone bundle then SHA-256 every manifest file",
+  "scope": "source recovery only; not binary or user data recovery"
+}

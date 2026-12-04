@@ -1,0 +1,7 @@
+"CFBundleDisplayName" = "课堂扩屏";
+"CFBundleName" = "课堂扩屏";
+"NSCameraUsageDescription" = "显示所选摄像头的课堂实时画面。";
+"NSLocalNetworkUsageDescription" = "发现并连接附近的课堂扩屏设备。";
+"NSMicrophoneUsageDescription" = "用于录制课堂声音、口述笔记和实时字幕。手动开启共享后，可将麦克风声音发送到已配对的字幕接收端。";
+"NSSpeechRecognitionUsageDescription" = "在本机将课堂声音转录为笔记或实时字幕。";
+"NSAppleEventsUsageDescription" = "将导入的 Pages 和 Numbers 文档转换为可编辑笔记。";

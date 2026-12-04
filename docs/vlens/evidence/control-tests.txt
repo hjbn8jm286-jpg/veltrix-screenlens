@@ -1,0 +1,26 @@
+Command: python3 -m unittest Platform.test_vlens_control -v
+Scope: synthetic authorization/state tests, not real Agents
+test_call_budget_and_idempotency (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_capabilities_prevent_execution_and_shared_memory_writes (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_capable_member_still_cannot_claim_another_assignment (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_concurrent_budget_reservations_across_connections (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_concurrent_first_initialization_preserves_single_schema (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_cross_room_task_assignment_read_review_and_revoke_rejected (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_existing_unmarked_database_rejected_without_modification (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_independent_review_does_not_claim_verified_execution (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_kinds_and_roles_are_independent (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_member_cannot_register_or_forge_caller (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_owned_schema_marker_survives_reopen (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_private_and_shared_memory_isolation (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_restart_persists_tasks_budget_and_audit_without_plaintext_session (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_revoke_invalidates_every_operation_immediately (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_session_expiry (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_task_idempotency_and_state_transitions (Platform.test_vlens_control.ControlStoreTests) ... ok
+test_unknown_schema_version_rejected_without_modification (Platform.test_vlens_control.ControlStoreTests) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.214s
+
+OK
+
+Exit: 0

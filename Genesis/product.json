@@ -1,0 +1,12 @@
+{
+  "product": "V-Lens",
+  "milestone": "Genesis 0.0.1",
+  "ecosystem": ["Veltrix", "VOS"],
+  "protocol": "vlens/0.0.1",
+  "entrypoint": "python3 -m Genesis.run",
+  "host_adapter": "Veltrix collab delegated native sessions",
+  "capture_module": "V-Capture",
+  "vos_adapter": "vos_adapter/svc_vlens.rs",
+  "vos_runtime_acceptance": false,
+  "legacy_bundle_id_preserved": "local.classroomlens.app"
+}

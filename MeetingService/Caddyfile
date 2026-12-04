@@ -1,0 +1,12 @@
+{
+    admin off
+}
+{$MEETING_DOMAIN} {
+    @meeting path /rtc /rtc/* /v1/* /files/*
+    handle @meeting {
+        reverse_proxy 127.0.0.1:7888 {
+            header_up X-Real-IP {remote_host}
+        }
+    }
+    respond 404
+}

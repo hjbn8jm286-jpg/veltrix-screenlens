@@ -1,0 +1,34 @@
+{
+  "id": "75efb93450ff44a7a8d5bd1e19b15031",
+  "objective": "V-Lens Genesis 0.0.1只读节点工具审计，复用既有系统，不构建或启动节点",
+  "status": "blocked",
+  "created": "2026-12-03T18:12:47.032656+00:00",
+  "steps": {
+    "ubuntu-audit": {
+      "target": "ubuntu",
+      "status": "waiting"
+    },
+    "fedora-audit": {
+      "target": "fedora",
+      "status": "waiting"
+    },
+    "opensuse-audit": {
+      "target": "opensuse",
+      "status": "waiting"
+    },
+    "arch-audit": {
+      "target": "arch",
+      "status": "waiting"
+    },
+    "windows-audit": {
+      "target": "windows",
+      "status": "waiting"
+    },
+    "macos-vm-audit": {
+      "target": "macos-vm",
+      "status": "waiting"
+    }
+  },
+  "error": "ubuntu 离线；保留进度，恢复后 resume",
+  "updated": "2026-12-03T18:12:47.044675+00:00"
+}

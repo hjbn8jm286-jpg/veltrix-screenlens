@@ -1,0 +1,837 @@
+{
+  "date": "2026-12-04",
+  "commit": "fced4e46d22efe6f7807493e6e0a23dcb964597e",
+  "tag": "classroomlens-pre-vlens-20261204",
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 115,
+      "sha256": "15d12157b3e3da19ccde88e0877b0571ac599be7a9b08a21b58bcd2f33c366bd"
+    },
+    {
+      "path": "Android/README.md",
+      "bytes": 1974,
+      "sha256": "81991a6ef0730e578b0e4b263f87c7c9febf7224948577e105c6e2befa8516ef"
+    },
+    {
+      "path": "Android/app/build.gradle",
+      "bytes": 626,
+      "sha256": "03a6f46161d2f8003f0aa59052d0dfb39e7262fb619b275231b5c2819bfb0a55"
+    },
+    {
+      "path": "Android/app/src/main/AndroidManifest.xml",
+      "bytes": 1377,
+      "sha256": "0914b893b1827f909153a22c40b18ac25e186c81e3bed23384fce1ed0a07205d"
+    },
+    {
+      "path": "Android/app/src/main/java/local/screenlens/android/CaptionMicrophone.java",
+      "bytes": 3724,
+      "sha256": "8e7cd73cf05e758f48c611473504bdabb049f6b13485575a84e123763b9abf53"
+    },
+    {
+      "path": "Android/app/src/main/java/local/screenlens/android/MainActivity.java",
+      "bytes": 35385,
+      "sha256": "66a1cbf15946687b7227310ab007baf851c117016b91fe891c1ea4a79d0bf2b6"
+    },
+    {
+      "path": "Android/app/src/main/java/local/screenlens/android/MeetingActivity.kt",
+      "bytes": 15193,
+      "sha256": "132dbaaebcc4a17070c6b89ef933ad33c0048d021ed1040d88e8d9511c00344f"
+    },
+    {
+      "path": "Android/app/src/main/res/drawable/app_icon.png",
+      "bytes": 27938,
+      "sha256": "19b9f0fec06d9d91a4d34aa1c710c7edf244486c8faf5271117ccf2743a3372c"
+    },
+    {
+      "path": "Android/app/src/main/res/values/strings.xml",
+      "bytes": 6371,
+      "sha256": "89149b8caad94babc273630ba30a40592c777104be558fe9b664bec21c0ba841"
+    },
+    {
+      "path": "Android/app/src/main/res/values-b+zh+Hant/strings.xml",
+      "bytes": 6374,
+      "sha256": "5c416c083fbe2e0b9fc2e02dd08eeed9eae60120ccf087f66ac97986ea79d5e1"
+    },
+    {
+      "path": "Android/app/src/main/res/values-en/strings.xml",
+      "bytes": 6565,
+      "sha256": "ca6b9db754dd001408c9d85eef3a12147ec60ffe8f1c7358e41bd247b3e409f9"
+    },
+    {
+      "path": "Android/app/src/main/res/xml/meeting_network.xml",
+      "bytes": 331,
+      "sha256": "7231b428b7263b72e1d68c07922bc1e79f2fc46d5ed2b9b161d7306110aa15aa"
+    },
+    {
+      "path": "Android/build.gradle",
+      "bytes": 133,
+      "sha256": "5bf7db2f058218af0081a8be812ddd42c61b5806822f3e7473f5d534ee260064"
+    },
+    {
+      "path": "Android/gradle.properties",
+      "bytes": 76,
+      "sha256": "4d4c82226865844bdc85391d907a383da4a35d3a3f5348985d5ec3997ab932fe"
+    },
+    {
+      "path": "Android/settings.gradle",
+      "bytes": 362,
+      "sha256": "64938d1a18a46270d6f10022e9445cb86e0a76bc30a82f36b98d5567b1b4fcff"
+    },
+    {
+      "path": "Assets/AppIcon.icns",
+      "bytes": 589990,
+      "sha256": "f96ad17fd0a004c58ee9acc80a54092f614efa6b58d9d07a394341b2f7bd319c"
+    },
+    {
+      "path": "Assets/AppIcon.iconset/icon_128x128.png",
+      "bytes": 11939,
+      "sha256": "9d39bc2b7afc8d49e16aebcffae6114afce1b043ac4dd3705ec5c80314f36871"
+    },
+    {
+      "path": "Assets/AppIcon.iconset/icon_128x128@2x.png",
+      "bytes": 27938,
+      "sha256": "19b9f0fec06d9d91a4d34aa1c710c7edf244486c8faf5271117ccf2743a3372c"
+    },
+    {
+      "path": "Assets/AppIcon.iconset/icon_16x16.png",
+      "bytes": 1810,
+      "sha256": "93046f28727732a290b73bb3a89336d8b60999dd7faaa688efc72821befb69a6"
+    },
+    {
+      "path": "Assets/AppIcon.iconset/icon_16x16@2x.png",
+      "bytes": 2996,
+      "sha256": "76f75b68e08689d193022bdd97263d19adc51438f0aed3aefb935c0835656ffa"
+    },
+    {
+      "path": "Assets/AppIcon.iconset/icon_256x256.png",
+      "bytes": 27938,
+      "sha256": "19b9f0fec06d9d91a4d34aa1c710c7edf244486c8faf5271117ccf2743a3372c"
+    },
+    {
+      "path": "Assets/AppIcon.iconset/icon_256x256@2x.png",
+      "bytes": 79537,
+      "sha256": "71ba84f9d63c73ecab9fa3ae24a053a7a6e42e5074bc06df699ef5e19ef3ee0a"
+    },
+    {
+      "path": "Assets/AppIcon.iconset/icon_32x32.png",
+      "bytes": 2996,
+      "sha256": "76f75b68e08689d193022bdd97263d19adc51438f0aed3aefb935c0835656ffa"
+    },
+    {
+      "path": "Assets/AppIcon.iconset/icon_32x32@2x.png",
+      "bytes": 5481,
+      "sha256": "67cc41a296e191bc9cd9b116e95f24a19c1880d083d43721571c08abcec4f361"
+    },
+    {
+      "path": "Assets/AppIcon.iconset/icon_512x512.png",
+      "bytes": 79537,
+      "sha256": "71ba84f9d63c73ecab9fa3ae24a053a7a6e42e5074bc06df699ef5e19ef3ee0a"
+    },
+    {
+      "path": "Assets/AppIcon.iconset/icon_512x512@2x.png",
+      "bytes": 356486,
+      "sha256": "b67a8afd0dda61732aa8fab9f52162f6e8b1eac3b62961a9fb2aec8c743dd69c"
+    },
+    {
+      "path": "Assets/AppIcon.png",
+      "bytes": 1489558,
+      "sha256": "8a6b45644aca0098c92d5517b2318138c2b2c1856920e2a1cf6dbe95a7b84acf"
+    },
+    {
+      "path": "Checks/AndroidTransportCheck.swift",
+      "bytes": 2382,
+      "sha256": "7677be509de2bfb88451cf7055ccafda1e9a583626ff5506a91cb454c69c85de"
+    },
+    {
+      "path": "Checks/ApplicationCatalogCheck.swift",
+      "bytes": 1842,
+      "sha256": "d1e786eaf18cdc810ca8b1fdf3c5e69076ea4694e683982c8454f281b4da4ab5"
+    },
+    {
+      "path": "Checks/CameraIsolationCheck.swift",
+      "bytes": 1689,
+      "sha256": "144f4aaf8b513e9d19fdc681925c839c1f275c67448a63d7eb7526bfcf665a4f"
+    },
+    {
+      "path": "Checks/DirectCameraLinkCheck.swift",
+      "bytes": 2842,
+      "sha256": "a061a90441074a5601ad79068473a49e9fa149ebec2a909d706119779a3d7583"
+    },
+    {
+      "path": "Checks/DisplayGeometryCheck.swift",
+      "bytes": 1027,
+      "sha256": "68b04b0eb75502bec4762fc969d4ee9dbb9a24f15111ad2780496087a715b183"
+    },
+    {
+      "path": "Checks/DualTransportCheck.swift",
+      "bytes": 1949,
+      "sha256": "98498b67d260f68a9a3404c494e97608f1bad5f71ddb7baf58766d42d5f1b09e"
+    },
+    {
+      "path": "Checks/LiveTextCheck.swift",
+      "bytes": 1374,
+      "sha256": "1c7020f634101cf654f5f80d4843a57c3c7534007d2446d81c38862117a9871c"
+    },
+    {
+      "path": "Checks/MedCoreReaderCheck.swift",
+      "bytes": 655,
+      "sha256": "26e144bff4826cf0fde03efb17ca5f82c9692472d342f4464d611651f3d8d92b"
+    },
+    {
+      "path": "Checks/NoteCodecCheck.swift",
+      "bytes": 2307,
+      "sha256": "6054d252186ce099105beb1e82d2eb3c1cf3fb51cb09fc7ea5ebdc01fd5991c0"
+    },
+    {
+      "path": "Checks/RecordingCheck.swift",
+      "bytes": 2238,
+      "sha256": "6920e35892083341c9feeea0fd3662cd7e1f68725c8671a1700198a2f42b5632"
+    },
+    {
+      "path": "Checks/StructuredNoteCheck.swift",
+      "bytes": 2818,
+      "sha256": "3be2fcbc41ac6f5305736b6463b48c9390dbe50e97e21ce8b00c45ff20f140c4"
+    },
+    {
+      "path": "Checks/meeting_integration.py",
+      "bytes": 10442,
+      "sha256": "6429767997631f447df3a0c27b1952766e26c130086acfbcbd7fb0a560619f9a"
+    },
+    {
+      "path": "Checks/mobile_meeting.py",
+      "bytes": 12320,
+      "sha256": "dbe844adbe333be065797b374cb1ee8861656de972139a1c4b60a62edab6a658"
+    },
+    {
+      "path": "Companion/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+      "bytes": 331864,
+      "sha256": "110849e743e2f8c6b8507aca2a52ba22e50a412e86e5c22c42fb232fdf29b894"
+    },
+    {
+      "path": "Companion/Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "bytes": 146,
+      "sha256": "1b2cc6b6e1ad340faeaae5f07d292eb20c7a22c9995ac8795ea6aa604efa491d"
+    },
+    {
+      "path": "Companion/Assets.xcassets/Contents.json",
+      "bytes": 43,
+      "sha256": "e8e8ef4b27126d62305af321d12a6e64b866ca0b160f0f83efae90111f0ee576"
+    },
+    {
+      "path": "Companion/CompanionApp.swift",
+      "bytes": 31559,
+      "sha256": "bcbfc63fe71359fd88eb1393c562a70a9e3dd5b094317176d8a6728328cde40a"
+    },
+    {
+      "path": "Companion/DirectCameraLink.swift",
+      "bytes": 7946,
+      "sha256": "522e71c5b6518c3d0ed7f5f7f3dca928887399f6f8bb6d3b3c466d7ea1eba266"
+    },
+    {
+      "path": "Companion/Info.plist",
+      "bytes": 2472,
+      "sha256": "92f732811d353797a4fa0412714fe770e49c17cf4fcca59d0eceb86460b938c4"
+    },
+    {
+      "path": "Companion/MobileAI.swift",
+      "bytes": 10991,
+      "sha256": "a9ab62a165063e1105d35923e5d195596456360233ff4593dc399033cdb93fca"
+    },
+    {
+      "path": "Companion/MobileClassroomStage.swift",
+      "bytes": 23474,
+      "sha256": "2894489dfd35f8dcfaafc2dce2e34d31a4e1c5a436d7157cd0122e8999b23da9"
+    },
+    {
+      "path": "Companion/MobileClassroomWorkspace.swift",
+      "bytes": 18465,
+      "sha256": "693000818f16241097bb05f64a4d266b1b9ecf5e088d06f7c87216c9eaf8bf99"
+    },
+    {
+      "path": "Companion/MobileLectureRecorder.swift",
+      "bytes": 16972,
+      "sha256": "1aeebec7725f519a55560daa9de8e31e3c6d32bf7e9bf3cae54008830fda3130"
+    },
+    {
+      "path": "Companion/MobileMedCore.swift",
+      "bytes": 15381,
+      "sha256": "5be583ef774756a408848a2663422f847b8a75735bb4c174773adcec9436df21"
+    },
+    {
+      "path": "Companion/MobileNoteEditor.swift",
+      "bytes": 1708,
+      "sha256": "9ccd96671dccbd2e0abd752bf4ea34c562f9cbb5562723b696f599d7b4961c12"
+    },
+    {
+      "path": "Companion/MobileNotebook.swift",
+      "bytes": 14088,
+      "sha256": "118aff4227c8dfb6560fd0585b83f2f432fafe581b17813e47572a39828f1636"
+    },
+    {
+      "path": "Companion/MobileScenes.swift",
+      "bytes": 4271,
+      "sha256": "23f5f9add381d6ae27d6b8fda8448e1c12ac00310f4d947499e0a53b8cc5903b"
+    },
+    {
+      "path": "Companion/MobileShortcuts.swift",
+      "bytes": 4029,
+      "sha256": "eaff56610c1d0a365f75c8bf7899bbe6d30905ce177f671e90db495bc071109f"
+    },
+    {
+      "path": "Companion/MobileSpeech.swift",
+      "bytes": 3993,
+      "sha256": "7098ff33e27dc8d6eb35343bdfc5f00a684b2017bef875e450e463873f252d30"
+    },
+    {
+      "path": "Companion/MobileTLSReceiver.swift",
+      "bytes": 12938,
+      "sha256": "a868c9f48beac531abad2b9479054e31a0404093bd7215b638f0c7ef1bf8ba81"
+    },
+    {
+      "path": "Companion/PencilOverlay.swift",
+      "bytes": 1958,
+      "sha256": "b39861bafff665bf780f6fe07b2244917d7c2011c489111621be94edad816580"
+    },
+    {
+      "path": "Companion/README.md",
+      "bytes": 1014,
+      "sha256": "5c9b788336e247609db6708cdbf9fa6435e148e8b2847d1e0106053d4a87d696"
+    },
+    {
+      "path": "Companion/ScreenLensCompanion.xcodeproj/project.pbxproj",
+      "bytes": 17603,
+      "sha256": "57b1c90606b792f1a9adc8d6b385aff08841de7588c0d62cf42e692b98959705"
+    },
+    {
+      "path": "Companion/ScreenLensCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
+      "bytes": 984,
+      "sha256": "5726d24c825818060fb1bcf83b6c9f46f12859ef2ba01d3a7aa07e600eddc44c"
+    },
+    {
+      "path": "Companion/ScreenLensCompanion.xcodeproj/xcshareddata/xcschemes/ScreenLensCompanion.xcscheme",
+      "bytes": 2446,
+      "sha256": "d94bd806a5a875e1bb50856143ca36cee166a7a4be36dc70565be5af17773b84"
+    },
+    {
+      "path": "Companion/Tests/NativeReceiverTests.swift",
+      "bytes": 36502,
+      "sha256": "e72d1383d0eb59801f166532a2faa5a406f9712f15f8e1fce37bfc4007c2486c"
+    },
+    {
+      "path": "MeetingService/.dockerignore",
+      "bytes": 41,
+      "sha256": "5ec9852a0fd3beb76c67210c2705ec15eab91375ed9fe41036ec4e468797f34f"
+    },
+    {
+      "path": "MeetingService/.gitignore",
+      "bytes": 35,
+      "sha256": "8f7778a64945da006201c80678207434fbf2f53175a9261c60b559d1c95311c4"
+    },
+    {
+      "path": "MeetingService/Caddyfile",
+      "bytes": 224,
+      "sha256": "a2865a3b23bc533bd0879275861011271aff9e04b4aef80a1d342921633ec64b"
+    },
+    {
+      "path": "MeetingService/Dockerfile",
+      "bytes": 170,
+      "sha256": "875e70c4bc62095324e577faf52c7b49b7e13f105ddec70ae5f0a36762bc7df8"
+    },
+    {
+      "path": "MeetingService/README.md",
+      "bytes": 4873,
+      "sha256": "04af47412c7de0a1d55464c5bf8e7a092df0e69ad5ce88d76c033b76ab16202b"
+    },
+    {
+      "path": "MeetingService/attendance.py",
+      "bytes": 1051,
+      "sha256": "2a9b13da0be8409ba29d7676718ee94e05881ebad5c1f0e8d40e03a6c635affb"
+    },
+    {
+      "path": "MeetingService/compose.yaml",
+      "bytes": 702,
+      "sha256": "c0e46618c614ddf6a93e445604c0c939027362031151d22cd9669e4d5f8b7fd2"
+    },
+    {
+      "path": "MeetingService/configure.py",
+      "bytes": 2333,
+      "sha256": "0d861e388eaf4409302ae74ff54f4c33bba3f530c7c745392e515b61ec3520bd"
+    },
+    {
+      "path": "MeetingService/install_sfu.py",
+      "bytes": 1684,
+      "sha256": "996cae62dccecf0b440d7b4b4a72da14c4ae002112e5540277a97c4cd085d847"
+    },
+    {
+      "path": "MeetingService/lan.command",
+      "bytes": 68,
+      "sha256": "6b2517635d1abb04796b96052562cda2ecd1a91c7d162ad637515276f52004a0"
+    },
+    {
+      "path": "MeetingService/lan_certificate.py",
+      "bytes": 1461,
+      "sha256": "f416c6c9c27af1a6b005b44a14c612b3cc6b0babb6708aef802f1754d75de762"
+    },
+    {
+      "path": "MeetingService/local.command",
+      "bytes": 2097,
+      "sha256": "0a9f6a7f2527fbef763a3d80299777cabe59b04e5cf38e75fc6e2d433245a685"
+    },
+    {
+      "path": "MeetingService/recorder.py",
+      "bytes": 4785,
+      "sha256": "12d8b5c23425d87b948020879e0521b8dcb4e06e23834c140a150abac648353e"
+    },
+    {
+      "path": "MeetingService/requirements.txt",
+      "bytes": 90,
+      "sha256": "d09cd21a3c7d92dbe4e6f5356e0146af55cc9ac88f399082316033960a340197"
+    },
+    {
+      "path": "MeetingService/service.py",
+      "bytes": 24875,
+      "sha256": "489ce13581430400f6c5f9f6bc83e9d50d9b2d485346a6f76d81622803be8b50"
+    },
+    {
+      "path": "Package.resolved",
+      "bytes": 899,
+      "sha256": "e877631bd6a94058bc5b0f681756477b918a9f98ee005bd77e591497354d5408"
+    },
+    {
+      "path": "Package.swift",
+      "bytes": 679,
+      "sha256": "ce71277155b96af981a2b334300ee2e76f987e533eef3e525dd3b20dac63ba54"
+    },
+    {
+      "path": "README.md",
+      "bytes": 21857,
+      "sha256": "b2eb86b6260c7ed87bc1e1b09f4f73cf6e9d0dd4041a4f6f6b796e3252960902"
+    },
+    {
+      "path": "Resources/Localization/24-keyboard.json",
+      "bytes": 1192,
+      "sha256": "b237915b331b36e2b3a3016402cff51eec7f7389c54f82aac9a6f69dabdcd46c"
+    },
+    {
+      "path": "Resources/Localization/en.lproj/InfoPlist.strings",
+      "bytes": 644,
+      "sha256": "5d9650f5a9afd2e61716a4ba7b48830c983eda22039c8fde9f0ac9c5ca70a4a9"
+    },
+    {
+      "path": "Resources/Localization/en.lproj/Localizable.strings",
+      "bytes": 70975,
+      "sha256": "33a16f2a593a23bf505f4fac63964286bfaebd74e750664c758d0b060e120958"
+    },
+    {
+      "path": "Resources/Localization/en.tsv",
+      "bytes": 24566,
+      "sha256": "30a24fe05c5a1fa3a94873c546b9acb34b650ffce2858dd8b329fac0691a371f"
+    },
+    {
+      "path": "Resources/Localization/zh-Hans.lproj/InfoPlist.strings",
+      "bytes": 616,
+      "sha256": "ae3d6334a7e0470a2ccf7fa2555933c362bc1259d8a36bca4a5025ec83a48edb"
+    },
+    {
+      "path": "Resources/Localization/zh-Hans.lproj/Localizable.strings",
+      "bytes": 71344,
+      "sha256": "536bd0221418cdd888f78960c006ef6db4977de0c0ff78b84ba21ab4974e14a9"
+    },
+    {
+      "path": "Resources/Localization/zh-Hant.lproj/InfoPlist.strings",
+      "bytes": 625,
+      "sha256": "b60070b92cd36acc759792cda8ae96bd07d1a22b70c1d790b61bdd8e99a333e2"
+    },
+    {
+      "path": "Resources/Localization/zh-Hant.lproj/Localizable.strings",
+      "bytes": 71485,
+      "sha256": "dcfe6cd21c0d388d111a44a7c0c9ce47199941008f53e68162c02df1733653f7"
+    },
+    {
+      "path": "Shared/NearbyLink.swift",
+      "bytes": 16168,
+      "sha256": "5a4fa66f749ba8e45e01c5bc4eece599a8585443c1d089d58e69e5d9661fa023"
+    },
+    {
+      "path": "Shared/OfficeDocumentCodec.swift",
+      "bytes": 13727,
+      "sha256": "0ee8aa02d897aa5e182a90b04e79262673b250889d01e306a2b5ea12e2d60181"
+    },
+    {
+      "path": "Sources/CSQLite/module.modulemap",
+      "bytes": 73,
+      "sha256": "84dd57af2140fefa66e0e8b86f7326a1ad5e3a912852182f22498d31a19ee5ac"
+    },
+    {
+      "path": "Sources/CSQLite/sqlite.h",
+      "bytes": 21,
+      "sha256": "b052d8e561e942f97b503033ecd2eaa2b35213bdbf374983efe9e68eabdfc024"
+    },
+    {
+      "path": "Sources/ClassroomLens/AIExplanation.swift",
+      "bytes": 4879,
+      "sha256": "c596eb72555678fd59d28f60af948ee7ec8fc6a5737691a1b56f8824b4907916"
+    },
+    {
+      "path": "Sources/ClassroomLens/AIModelProfiles.swift",
+      "bytes": 8197,
+      "sha256": "170a3563fa38f757aef1c30a96b9d2844ca02142f8a6f29e76d0a75d2df77d84"
+    },
+    {
+      "path": "Sources/ClassroomLens/AIRequestGate.swift",
+      "bytes": 4136,
+      "sha256": "125fe183d83e572e248f01d744041abe673e9288a339fe36b7414bfb629ff224"
+    },
+    {
+      "path": "Sources/ClassroomLens/AITranscriptRepair.swift",
+      "bytes": 9193,
+      "sha256": "3f1dbdb436103fcd4ea6b01262cfff779246911674c427bc1e149eff95e22312"
+    },
+    {
+      "path": "Sources/ClassroomLens/AndroidReceiver.swift",
+      "bytes": 19263,
+      "sha256": "fea8519b8e437d641cbbdc8afa89a73ffcfb6bdc2c273800dd66c7c0b5288401"
+    },
+    {
+      "path": "Sources/ClassroomLens/App.swift",
+      "bytes": 70807,
+      "sha256": "def5433d695d189cdefa073c853f533933a4fd771af72537623e9a618e193b20"
+    },
+    {
+      "path": "Sources/ClassroomLens/AppLifecycle.swift",
+      "bytes": 2583,
+      "sha256": "84f1d00af52e38d7dcadfbe74ee9c425f663c128b5f3e78e2866e610b255d0f1"
+    },
+    {
+      "path": "Sources/ClassroomLens/ApplicationHub.swift",
+      "bytes": 11373,
+      "sha256": "be0cb3fae09f15a09e11ea28fb2ccddda803eecfdcbb80d06017c0c6908ca25b"
+    },
+    {
+      "path": "Sources/ClassroomLens/CaptionAudio.swift",
+      "bytes": 7067,
+      "sha256": "a53f27306f1cdd266551f4b8f628812f3f9e8401d6a57cf0f249c27d6b5518cc"
+    },
+    {
+      "path": "Sources/ClassroomLens/ClassroomFullScreen.swift",
+      "bytes": 3007,
+      "sha256": "ab6e4129233b4793b0f46d8110ddd38e06a5fbab5d9f9c29f1bcaf644f0dbaa1"
+    },
+    {
+      "path": "Sources/ClassroomLens/ClassroomLearning.swift",
+      "bytes": 19915,
+      "sha256": "901367e12b2e0cd3cc2a537b0c88f855b7c16e5207bb6f1e58300d82f340a689"
+    },
+    {
+      "path": "Sources/ClassroomLens/DisplayGeometry.swift",
+      "bytes": 1407,
+      "sha256": "929d5de11e69e85f74d6da0049b3199c0bc3f7ac95745d7ba4f15c4674314d91"
+    },
+    {
+      "path": "Sources/ClassroomLens/DualClassroomView.swift",
+      "bytes": 14922,
+      "sha256": "b7e3503e90f731c20a0eb732645a8d611977338a3a4e6e4f1c310742a192b3f4"
+    },
+    {
+      "path": "Sources/ClassroomLens/FloatingClassroomNotes.swift",
+      "bytes": 3193,
+      "sha256": "fb580aee8003c41de4b95370e8a169e85fd3968bd64144641e739df66ef0dfa9"
+    },
+    {
+      "path": "Sources/ClassroomLens/FrameUpscaler.swift",
+      "bytes": 4473,
+      "sha256": "28ff3992b132f9faabc568d9cdb64154bc0a1f65f048ccf800483246877fd012"
+    },
+    {
+      "path": "Sources/ClassroomLens/LatestFrameWorker.swift",
+      "bytes": 2752,
+      "sha256": "99158aa7c3f0bcdb79692705c845866e3e85c93bfc3012a701ff9536a2794f57"
+    },
+    {
+      "path": "Sources/ClassroomLens/LectureRecorder.swift",
+      "bytes": 36360,
+      "sha256": "6256c2232a213211984b3a2628e12f41f6c735f3027ee4f662508fbcfd9241b6"
+    },
+    {
+      "path": "Sources/ClassroomLens/LiveCaptions.swift",
+      "bytes": 16480,
+      "sha256": "350113cb40907c645512f3710c847d8d73d05652bb2509f8ce9360fde8bb80da"
+    },
+    {
+      "path": "Sources/ClassroomLens/LiveTextImage.swift",
+      "bytes": 6695,
+      "sha256": "67084627c53c32afa2c3a0cb1ad3dd32047299b9ba1c6703024d40505e3d74d3"
+    },
+    {
+      "path": "Sources/ClassroomLens/LiveVideoCodec.swift",
+      "bytes": 9758,
+      "sha256": "2eb3bbceff9dcf9ed93072ab20c90ecc8eaa1b958af70cb1626d50b6c4c4f820"
+    },
+    {
+      "path": "Sources/ClassroomLens/LocalNetworkAddresses.swift",
+      "bytes": 959,
+      "sha256": "9bc5a40948bfd02eea2f22ae5a1f4bf7a3d4a7376b3502ee57f9f1a925ed58fa"
+    },
+    {
+      "path": "Sources/ClassroomLens/Localization.swift",
+      "bytes": 3086,
+      "sha256": "bb01377ba7af5ad1bb12d8a74c819d436eeb8a9e5329750aa4b5400a1dd540a9"
+    },
+    {
+      "path": "Sources/ClassroomLens/MedCoreLibrary.swift",
+      "bytes": 10571,
+      "sha256": "fecc396ab0cf5782d07f00d4d862a1fec296b6075bbeed8aaf7b09b01d9d40f8"
+    },
+    {
+      "path": "Sources/ClassroomLens/MedCoreLibraryUpdates.swift",
+      "bytes": 3841,
+      "sha256": "4255ed8a5e4070615f82823539c185d5e82015a2091ea2a3b5c5ca5172c96c69"
+    },
+    {
+      "path": "Sources/ClassroomLens/MediaRecorder.swift",
+      "bytes": 8315,
+      "sha256": "e2f72b03fb71fcea6984d1c4958d99a07284dda793ae66fc5d79b25601652549"
+    },
+    {
+      "path": "Sources/ClassroomLens/MeetingPanel.swift",
+      "bytes": 10088,
+      "sha256": "2064f94227b1a09846d72e549cde9633b214dbbe2738ebecb1dec0e01570aaa8"
+    },
+    {
+      "path": "Sources/ClassroomLens/MeetingSession.swift",
+      "bytes": 21126,
+      "sha256": "2b023edd4119477f9365bdd4935d4ed5519b5890e2562cdbb7af677af71838b7"
+    },
+    {
+      "path": "Sources/ClassroomLens/NativeCommands.swift",
+      "bytes": 3885,
+      "sha256": "ad94de33fe30cb6c1b991205755b3b917566f854e2e83713dd678467aabf4d50"
+    },
+    {
+      "path": "Sources/ClassroomLens/NativePasteBridge.swift",
+      "bytes": 1754,
+      "sha256": "2d3e7e63f2f3fd43773d41c3fd19e9508d2e371c792061d47af4ca8151af43bb"
+    },
+    {
+      "path": "Sources/ClassroomLens/NativeReadingText.swift",
+      "bytes": 2468,
+      "sha256": "42222dde9c59349a7fac0b9b1fa85b88d91fa00a8504f46d2f6d9d9af5439172"
+    },
+    {
+      "path": "Sources/ClassroomLens/NearbyLink.swift",
+      "bytes": 16168,
+      "sha256": "5a4fa66f749ba8e45e01c5bc4eece599a8585443c1d089d58e69e5d9661fa023"
+    },
+    {
+      "path": "Sources/ClassroomLens/NearbyPanel.swift",
+      "bytes": 995,
+      "sha256": "a5b06bed2598278d1376daec705c2af7c5cec7f314749766b05c6f58137ccf96"
+    },
+    {
+      "path": "Sources/ClassroomLens/NearbyVideoChannel.swift",
+      "bytes": 7601,
+      "sha256": "a890179d274b6623caeabe1e5bf92435899ccd98863ca53ee905c4a830687ad4"
+    },
+    {
+      "path": "Sources/ClassroomLens/NoteCodec.swift",
+      "bytes": 13041,
+      "sha256": "f1ea66f8657b6a3148ad9c513df52cd99b68e92e6b694ec34203912320efa2ce"
+    },
+    {
+      "path": "Sources/ClassroomLens/NoteImageExporter.swift",
+      "bytes": 3255,
+      "sha256": "a8209e68af89409010eacdffa2fbb7b50708e75d4a75733f3499888548c82b8a"
+    },
+    {
+      "path": "Sources/ClassroomLens/NotesWorkspace.swift",
+      "bytes": 22314,
+      "sha256": "ecf63135dd8aed1744f91921cd426bfc8370c83a62358544612202e5c980b427"
+    },
+    {
+      "path": "Sources/ClassroomLens/QuestionReturnKey.swift",
+      "bytes": 3409,
+      "sha256": "94e92d2b79f2e7372b1d25956a038c4db36b5442ed7024bcac96d558bff990e6"
+    },
+    {
+      "path": "Sources/ClassroomLens/RealtimeActivity.swift",
+      "bytes": 688,
+      "sha256": "11ced0be6fc87dde07e4422bac7c14dde650000a2d7f1ae5d0e9a035272269f6"
+    },
+    {
+      "path": "Sources/ClassroomLens/SceneMemory.swift",
+      "bytes": 6081,
+      "sha256": "2b4f5a1c373ab375ceabf8157785c5de562ae7b53d242d2c49310d23eca2c050"
+    },
+    {
+      "path": "Sources/ClassroomLens/ScreenWall.swift",
+      "bytes": 5039,
+      "sha256": "f492ce9c380389b80c32da89fa82261c22044fc93843b74b58e45386f5ca6074"
+    },
+    {
+      "path": "Sources/ClassroomLens/ScrollResponsiveness.swift",
+      "bytes": 2123,
+      "sha256": "3851f9a1790dda0299859438a9118dcc74931b33ec625e9d8f7b24bae352e928"
+    },
+    {
+      "path": "Sources/ClassroomLens/ShortcutSettings.swift",
+      "bytes": 8073,
+      "sha256": "0605e2a62cd4e8c359bc89a0cd8a296830daada28e569c732e3d2f3818c2aadf"
+    },
+    {
+      "path": "Sources/ClassroomLens/SourceMenu.swift",
+      "bytes": 5210,
+      "sha256": "7d65aaf2f08856188a9c033f9b19eb4b06aa130e10350f7102e534f1c24d1b50"
+    },
+    {
+      "path": "Sources/ClassroomLens/StructuredNoteImport.swift",
+      "bytes": 7402,
+      "sha256": "d7b2eee05e8740cd792905a16bc210966846c0919a721f1fae7aec478c0f150d"
+    },
+    {
+      "path": "Sources/ClassroomLens/SystemShareButton.swift",
+      "bytes": 3209,
+      "sha256": "9ccb3b28dac4035b284fc49cceaa30f44965b3c01523197fae21480a503939ef"
+    },
+    {
+      "path": "Sources/ClassroomLens/VoiceNoiseFilter.swift",
+      "bytes": 2559,
+      "sha256": "60fbe62ed7a0eb09f2ea8b37b4101218bec33403d7d3a10cacc69e7752a4bc88"
+    },
+    {
+      "path": "Sources/ClassroomLens/WorkspaceDivider.swift",
+      "bytes": 4714,
+      "sha256": "589a7a9ebdf9ccbb0c92a500164c7bff7bc2730e73cbdeb31da67cb6a2ccbf7d"
+    },
+    {
+      "path": "Sources/ClassroomLens/WorkspaceSettings.swift",
+      "bytes": 5886,
+      "sha256": "e0382a3e66736a0658d89c0ca05b49d4368667f2d20eaa41a8dcf19d18e7969d"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/AIRequestGateTests.swift",
+      "bytes": 7297,
+      "sha256": "5b3cdd856425475b1e9387363e4d1823e8c6a62ea2695afebea24b214503c688"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/AudioVideoTimelineTests.swift",
+      "bytes": 4206,
+      "sha256": "bc0eb0c4cc914c03f7f699a5d507692d46315c1a126f7f7e6a038d063c1d42e7"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/ClassroomKnowledgeImportTests.swift",
+      "bytes": 3238,
+      "sha256": "7e9be85e764203be7f03a3cd4ffbd7f9d6e44bdebbda17386d3760a4d7169077"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/LatestFrameWorkerTests.swift",
+      "bytes": 3485,
+      "sha256": "fb122c78748580973b7583aa07e581475fb4e288294e5b252cd8ed4b1069cc5c"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/LectureTests.swift",
+      "bytes": 9350,
+      "sha256": "cb7d4f1d0bc5bbe03cd1014b82e9f7a225d6bd7d0b202e4a59a1b651c56fada4"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/LiveCaptionTests.swift",
+      "bytes": 3659,
+      "sha256": "bd6b19126990e1c1fdd06d647d39409a64e9a6fe76100dd0dd9ebfbf312c6f64"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/MedCoreLibrarySyncTests.swift",
+      "bytes": 7381,
+      "sha256": "e899aa1775104e3331f48c2c95d97172f75f4c65fa5458ca5dae9522ed845d26"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/MeetingMediaTests.swift",
+      "bytes": 4258,
+      "sha256": "b75c38ea02d2e982c5a35e80150c42c15b603cd5f031be55a2f4eb7c859bb25f"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/MirrorTests.swift",
+      "bytes": 2019,
+      "sha256": "0328a722bc0e60ea96479a610c30a90f1c1e1cd83273fd9fe07aa2dcce0deef3"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/NoteEditorTests.swift",
+      "bytes": 1163,
+      "sha256": "159067538ac158b86e1f56b02843bfb81bfd50eb618257e6bcfd5d0b005d198f"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/OfficeDocumentTests.swift",
+      "bytes": 1579,
+      "sha256": "bd699fb061dca697067c4ed3c268b83e615903f9106e1669514260ef18346c57"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/RealtimeVideoTests.swift",
+      "bytes": 10457,
+      "sha256": "d5b73446597bc83b8ba6515b5a205524072440537c0b9530fb06fd757f742918"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/RecordingAndShortcutTests.swift",
+      "bytes": 3777,
+      "sha256": "44e8dfaecd8099345b370c3dd2fe3ad932b40f6e5d887b787d01778429d777df"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/ScreenWallTests.swift",
+      "bytes": 2663,
+      "sha256": "5f99c67e678b28d8afd15769768703d828fe684d72ba17d50cfca6dc1fc7b67b"
+    },
+    {
+      "path": "Tests/ClassroomLensTests/WorkspaceDividerTests.swift",
+      "bytes": 1826,
+      "sha256": "76b78ddc8b2a1aa784a18fb5030c8f591d076408655cbeebb3a569154104929d"
+    },
+    {
+      "path": "Tools/BuildLocalizations.swift",
+      "bytes": 428,
+      "sha256": "2e2dbb352454ca054301559ac034cbaf1b9fa9b3e9612d5d05133b3415362ea4"
+    },
+    {
+      "path": "Tools/MakeIcon.swift",
+      "bytes": 1183,
+      "sha256": "39fc3d39e243f3959a7b6ec9e589a29a29f0802539f58b24f64c840db85a6894"
+    },
+    {
+      "path": "Tools/MakeMobileIcon.swift",
+      "bytes": 862,
+      "sha256": "cedd4481cae27df564a452761565fcd36b32c103f5f9bacf8b90003c5ac03a97"
+    },
+    {
+      "path": "Tools/make-companion-project.py",
+      "bytes": 5534,
+      "sha256": "488193cc5857c5d6606470686e55a3225a9f340d36ac622880a78b9041f12708"
+    },
+    {
+      "path": "Tools/package-meeting.py",
+      "bytes": 700,
+      "sha256": "f889175440cec9826eda110e51231d646beae2bf76ecdb25b4ebcb49641922a0"
+    },
+    {
+      "path": "build-app.sh",
+      "bytes": 4421,
+      "sha256": "d1b56d8ba5a76c35267ae7d6335979293f06b7df02d7da07aa012bff806d5b28"
+    },
+    {
+      "path": "docs/0.23更新与验证.md",
+      "bytes": 4102,
+      "sha256": "df496767ce7818f4688f522820b9dcfaba352715f07a9ca166179b522b477775"
+    },
+    {
+      "path": "docs/0.25更新与验证.md",
+      "bytes": 3635,
+      "sha256": "662003ca2852d3a59841728ba533be9ea25903eea3a668eabc628bc82648fcf2"
+    },
+    {
+      "path": "docs/0.9验收状态.md",
+      "bytes": 2182,
+      "sha256": "d395dcd9dd0db1fd5676caa68f1c8b250091331b8ad0bfb13cd3eaa0550232f0"
+    },
+    {
+      "path": "docs/需求核对.md",
+      "bytes": 2841,
+      "sha256": "332b1f02b7f2cd725f3416df9e25dee022b4bdc4d5090221db8b1d7d0fc19a78"
+    }
+  ]
+}

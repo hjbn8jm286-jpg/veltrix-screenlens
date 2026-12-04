@@ -1,0 +1,157 @@
+--- before/subtitle_reviser.py
++++ after/subtitle_reviser.py
+@@ -18,10 +18,17 @@
+ overlaps emitted time and is not a continued prefix of the pending sentence is
+ dropped, while a continued prefix has its start clamped to the last emitted
+ end so that output order stays monotonic and non-overlapping.
++
++Dedupe memory is bounded.  Keys are kept in an LRU capped at
++``_MAX_SEEN_KEYS`` while a sentence is open and are cleared when that sentence
++is successfully finalized.  A replayed committed fragment cannot be emitted
++again because its ``start_ms`` is before ``_last_end`` and the monotonic/late
++gate drops it even after its key has been forgotten.
+ """
+ 
++from collections import OrderedDict
+ from dataclasses import dataclass
+-from typing import List, Optional, Set, Tuple
++from typing import List, Optional, Tuple
+ 
+ __all__ = ["Caption", "SubtitleReviser"]
+ 
+@@ -58,6 +65,8 @@
+     Args:
+         max_line_chars: Maximum number of characters in an emitted line.
+     """
++
++    _MAX_SEEN_KEYS = 1024
+ 
+     def __init__(self, max_line_chars: int = 20) -> None:
+         if not _is_int(max_line_chars) or max_line_chars < 1:
+@@ -65,7 +74,9 @@
+         self.max_line_chars: int = max_line_chars
+         self._pending: Optional[_Pending] = None
+         self._last_end: Optional[int] = None
+-        self._seen: Set[Tuple[int, str, int, int]] = set()
++        self._seen: "OrderedDict[Tuple[int, str, int, int], None]" = (
++            OrderedDict()
++        )
+ 
+     # ------------------------------------------------------------------
+     # Public API
+@@ -92,6 +103,7 @@
+             # Exact replay of an accepted fragment.  This is the only form of
+             # de-duplication: equal text with a different time or seq is real
+             # repeated speech and must be kept.
++            self._seen.move_to_end(key)
+             return []
+ 
+         # A fragment that starts inside already-emitted time can never rewrite
+@@ -110,7 +122,7 @@
+         pending = self._pending
+         if pending is None:
+             self._pending = _Pending(seq, normalized, start_ms, end_ms)
+-            self._seen.add(key)
++            self._remember(key)
+             return []
+ 
+         is_prefix = normalized.startswith(pending.text)
+@@ -123,14 +135,14 @@
+             pending.end_ms = max(pending.end_ms, end_ms)
+             if self._last_end is not None:
+                 pending.start_ms = max(pending.start_ms, self._last_end)
+-            self._seen.add(key)
++            self._remember(key)
+             return []
+ 
+         # A genuinely new sentence: commit the pending one first.  Splitting
+         # may raise ValueError, in which case nothing has been mutated yet.
+         emitted = self._finalize_pending()
+         self._pending = _Pending(seq, normalized, start_ms, end_ms)
+-        self._seen.add(key)
++        self._remember(key)
+         return emitted
+ 
+     def flush(self) -> List[Caption]:
+@@ -160,6 +172,14 @@
+         if end_ms <= start_ms:
+             raise ValueError("end_ms must be greater than start_ms")
+ 
++    def _remember(self, key: Tuple[int, str, int, int]) -> None:
++        """Record an accepted fragment, evicting the oldest key past the cap."""
++
++        self._seen[key] = None
++        self._seen.move_to_end(key)
++        while len(self._seen) > self._MAX_SEEN_KEYS:
++            self._seen.popitem(last=False)
++
+     def _finalize_pending(self) -> List[Caption]:
+         """Split and emit the pending sentence; clear it only on success."""
+ 
+@@ -168,6 +188,10 @@
+             return []
+         captions = self._split(pending)
+         self._pending = None
++        # Every cached key belongs to the sentence just committed.  Committed
++        # fragments cannot be re-emitted: a replay starts before _last_end and
++        # is rejected by the late/monotonic gate, so the cache can be emptied.
++        self._seen.clear()
+         if self._last_end is None:
+             self._last_end = pending.end_ms
+         else:
+--- before/test_subtitle_reviser.py
++++ after/test_subtitle_reviser.py
+@@ -416,5 +416,53 @@
+         )
+ 
+ 
++class ResourceBoundsTest(unittest.TestCase):
++    def test_flush_does_not_leave_unbounded_dedupe_cache(self):
++        reviser = SubtitleReviser()
++        for index in range(5000):
++            reviser.feed(
++                index, "句%d" % index, index * 1000, index * 1000 + 500
++            )
++            reviser.flush()
++        self.assertLessEqual(len(reviser._seen), 1024)
++        self.assertEqual(len(reviser._seen), 0)
++        # A replayed committed fragment is still rejected after the cache clear.
++        self.assertEqual(reviser.feed(0, "句0", 0, 500), [])
++        self.assertEqual(reviser.flush(), [])
++
++    def test_single_sentence_revision_cache_is_capped(self):
++        reviser = SubtitleReviser()
++        for end_ms in range(1, 5001):
++            reviser.feed(1, "a", 0, end_ms)
++        self.assertLessEqual(len(reviser._seen), 1024)
++        self.assertEqual(
++            reviser.flush(), [Caption(1, "a", 0, 5000)]
++        )
++        self.assertEqual(len(reviser._seen), 0)
++
++    def test_recent_duplicate_survives_lru_eviction(self):
++        reviser = SubtitleReviser()
++        for end_ms in range(1, 2001):
++            reviser.feed(1, "a", 0, end_ms)
++        self.assertEqual(reviser.feed(1, "a", 0, 2000), [])
++        self.assertEqual(
++            reviser.flush(), [Caption(1, "a", 0, 2000)]
++        )
++
++    def test_exception_paths_do_not_grow_cache(self):
++        reviser = SubtitleReviser(max_line_chars=2)
++        reviser.feed(1, "abcde", 0, 2)
++        baseline = len(reviser._seen)
++        for _ in range(200):
++            with self.assertRaises(ValueError):
++                reviser.feed(2, "x", 2, 3)
++        for _ in range(200):
++            with self.assertRaises(ValueError):
++                reviser.feed("bad", "x", 0, 1)
++        self.assertEqual(len(reviser._seen), baseline)
++        with self.assertRaises(ValueError):
++            reviser.flush()
++
++
+ if __name__ == "__main__":
+     unittest.main()

@@ -1,0 +1,10 @@
+2026-12-04 Asia/Shanghai
+Command: existing MeetingService venv python Checks/meeting_integration.py
+Exit: 0
+Isolated temporary state and local SFU, synthetic media. Not physical devices or Agent acceptance.
+PASS separate RTC video/audio uplink and two classroom subscribers
+PASS uninterrupted audio and pushed subtitle during a video pause
+PASS invite reuse rejection, shared captions, chat, hand raise and reconnect
+PASS decoded MP4 image and audio, audio-only recording and permission revocation
+PASS removal blocks old media token, attendance duration and closed visits
+PASS admission rate limiting

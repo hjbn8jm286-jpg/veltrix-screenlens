@@ -1,0 +1,446 @@
+课堂扩屏	ScreenLens
+双设备课堂	Dual-camera classroom
+画面1	View 1
+画面2	View 2
+双画面同屏	Both views
+观看	View
+快捷键操作	Keyboard target
+每路独立取景、批注、OCR、录制；在各路来源中选择不同设备	Independent crop, annotations, OCR and recording. Select a different source in each view.
+课堂工作区	Classroom workspace
+课堂笔记	Notes
+知识库	Knowledge
+题库	Questions
+应用与文件	Apps & files
+设置	Settings
+界面语言	Interface language
+语言	Language
+简体中文	简体中文
+正體中文	正體中文
+English	English
+切换即时生效，笔记和识别原文保持不变。	Changes apply immediately. Notes and recognized source text stay unchanged.
+启动与显示	Startup & display
+默认显示方式	Default display mode
+默认开启画面文字选择	Enable Live Text by default
+启动偏好在下次打开应用时生效；当前两路可分别调整。	Startup preferences apply next launch. Each active view can be adjusted independently.
+文字识别	Text recognition
+识别语言	Recognition language
+中英混合	Chinese & English
+中文	Chinese
+英文	English
+提取文字后同时复制	Copy recognized text automatically
+识别在本机完成。选择中的实况文本保留到取消选区，避免动态画面打断复制。	Recognition runs locally. The selected Live Text result stays available until deselected.
+权限与数据	Permissions & data
+摄像头	Camera
+麦克风	Microphone
+已允许	Allowed
+未允许	Not allowed
+受系统限制	Restricted
+尚未请求	Not requested
+未知	Unknown
+打开系统设置	Open System Settings
+在访达显示本路笔记	Show this view's notes in Finder
+导出精简诊断…	Export diagnostics…
+关于	About
+开发版	Development build
+恢复启动与识别默认值	Reset display and recognition preferences
+已恢复偏好，笔记和收藏未改动	Preferences reset. Notes and favorites are unchanged.
+诊断已保存；不含画面、笔记正文、配对码或证书私钥	Diagnostics saved without images, note contents, pairing codes or private keys.
+连接、录制、取景与高级设置	Connection, recording, framing & advanced
+一键全屏填满	Fill full screen
+退出全屏	Exit full screen
+显示	Display
+自适应	Fit
+填满裁切	Fill (crop edges)
+拉伸铺满	Stretch
+主页画面 16:9	16:9 main preview
+填满会裁边；拉伸会改变比例	Fill crops edges; Stretch changes the aspect ratio.
+旋转90°	Rotate 90°
+精细放大	Fine zoom
+重置	Reset
+双指捏合画面缩放；0% 为原始大小，100% 为5倍放大。批注或框选时暂停缩放。	Pinch to zoom. 0% is actual size; 100% is 5×. Zoom is paused during annotation or selection.
+画面来源：	Source: 
+等待设备	Waiting for a device
+无线设备	Wireless device
+本机 / USB / 连续互通相机	Built-in / USB / Continuity Camera
+没有系统可用摄像头	No camera is available to the system
+刷新并发现设备	Refresh & discover
+刷新摄像头	Refresh cameras
+发现 Apple 设备	Discover Apple devices
+发现安卓 / vivo 相机	Discover Android / vivo cameras
+Android / vivo 摄像头	Android / vivo cameras
+Android / vivo 相机	Android / vivo camera
+安卓连接设置与配对…	Android connection & pairing…
+iPad 相机…	iPad camera…
+选择 iPad 相机	Choose an iPad camera
+iPhone / 其他附近无线设备	iPhone / other nearby wireless devices
+尚未发现 iPad。请在 iPad 打开课堂扩屏，允许本地网络访问，并保持应用在前台。	No iPad found. Open ScreenLens on iPad, allow local network access, and keep the app in the foreground.
+尚未发现：请在 iPhone / iPad 打开配套应用并允许本地网络	None found. Open the companion app on iPhone or iPad and allow local network access.
+未发现安卓：请保持新版配套端在前台并连接同一Wi-Fi	No Android device found. Keep the latest companion app in the foreground on the same Wi-Fi network.
+点击后请在 iPad 确认连接及相机共享。仅插 USB-C 不会自动成为摄像头。	Confirm the connection and camera sharing on iPad. A USB-C cable alone does not turn it into a camera.
+完成	Done
+刷新发现	Refresh discovery
+发现附近设备	Discover nearby devices
+断开	Disconnect
+允许附近设备连接？	Allow this nearby device to connect?
+允许	Allow
+拒绝	Decline
+等待对方确认	Waiting for confirmation
+连接中	Connecting
+连接已断开	Connection closed
+已断开	Disconnected
+尚未开启附近设备	Nearby discovery is off
+正在发现附近设备	Discovering nearby devices
+请在另一台设备开启附近设备	Enable nearby discovery on the other device
+请先断开当前设备	Disconnect the current device first
+已请求共享，请在对方设备确认	Sharing requested. Confirm on the other device.
+连接：	Connect: 
+ · 可连接	 · Available
+ · 已连接，等待共享画面	 · Connected, waiting for video
+ · 正在接收	 · Receiving
+ · 请求开始共享	 · Request sharing
+ · 连接	 · Connect
+配置 Android Type-C / USB 调试直连	Set up Android USB debugging connection
+开启通用直连接收（Android / iOS）	Start direct receiver (Android / iOS)
+关闭通用接收	Stop direct receiver
+重置配对码	Reset pairing code
+使用已连接安卓画面	Use the connected Android camera
+Mac可用IP：	Mac IP addresses: 
+正在寻找安卓摄像头	Looking for Android cameras
+正在准备安卓安全连接…	Preparing secure Android connection…
+等待安卓连接，核对校验码后输入配对码	Waiting for Android. Verify the fingerprint and enter the pairing code.
+安卓已断开	Android disconnected
+安卓接收尚未开启	Android receiver is off
+安卓接收已关闭	Android receiver stopped
+配对码已重置，请在发射端重新填写	Pairing code reset. Enter the new code on the sender.
+配对码生成失败	Could not generate a pairing code
+接收端未就绪	Receiver is not ready
+接收端尚未启动，请稍后重试	Receiver is not running. Try again shortly.
+手机未接受邀请，请保持配套应用在前台	The phone did not accept the invitation. Keep the companion app in the foreground.
+未安装Android平台工具，可改用USB网络IP直连	Android platform tools are not installed. Use a reachable USB-network IP instead.
+请解锁安卓手机，在手机确认允许这台Mac进行USB调试后重试	Unlock Android and authorize this Mac for USB debugging, then retry.
+请连接且仅保留一台已授权的安卓设备	Connect exactly one authorized Android device.
+正在检查USB调试授权…	Checking USB debugging authorization…
+USB配置失败：	USB setup failed: 
+在安卓发射端选择此Mac，核对校验码并输入配对码；不要接受不同的校验码。	Select this Mac on Android. Verify the fingerprint and enter its pairing code. Reject a mismatched fingerprint.
+发射端前置	Sender front camera
+发射端后置	Sender rear camera
+锐化	Sharpen
+锐化强度	Sharpening strength
+摩尔纹抑制	Moiré reduction
+条纹减轻 / 细节平滑	Reduce patterns / soften details
+优先使用设备支持的 4K / 1080p	Prefer supported 4K / 1080p capture
+手动取景	Manual crop
+取消选区	Cancel selection
+四角矫正	Perspective correction
+取消四角	Cancel corners
+恢复原始	Restore original
+自动取景	Auto frame
+正在识别…	Detecting…
+持续自动取景	Continuous auto framing
+布局比例	Output aspect ratio
+原比例	Original ratio
+自定义	Custom
+宽	Width
+高	Height
+比例采用留边完整保留内容；手动取景时切回原比例。自动取景识别矩形边界，请检查结果。	Output ratios preserve content with padding. Manual crop uses the original ratio. Check automatic rectangle detection results.
+依次点击：左上 → 右上 → 右下 → 左下	Click top-left → top-right → bottom-right → bottom-left
+四角无效，请按左上、右上、右下、左下重新点击	Invalid corners. Click top-left, top-right, bottom-right, then bottom-left.
+已识别矩形区域并矫正；可手选四角修正	Rectangle detected and corrected. Adjust its corners manually if needed.
+未找到可靠的黑板或投影边界，保留现有取景；请手动框选	No reliable board or screen boundary found. Existing framing is unchanged; crop manually.
+记住清晰画面	Remember clear frame
+框选遮挡区域	Select occluded area
+取消遮挡框选	Cancel occlusion selection
+历史画面补全	Historical-frame repair
+清除补全	Clear repair
+历史参考：	Reference frame: 
+历史画面补全 · 	Historical-frame repair · 
+ · 补全区域为历史画面，并非当前实时内容	 · Repaired area shows historical content
+ · 镜头移动或内容更新后请重新记忆	 · Refresh the reference after camera or content changes
+尚无画面可记忆	No frame to remember
+已记住清晰画面；摄像头和取景需保持不变	Clear frame saved. Keep the camera and framing unchanged.
+冻结画面	Freeze frame
+恢复实时	Resume live
+实时画面	Live
+已冻结	Frozen
+实时批注	Annotate
+撤销	Undo
+清除批注	Clear annotations
+画笔颜色	Pen color
+黄色	Yellow
+红色	Red
+蓝色	Blue
+线宽	Stroke width
+批注包含在保存和复制的图片中	Saved and copied images include annotations.
+保存图片	Save image
+复制图片	Copy image
+分享图片	Share image
+提取当前帧文字	Extract frame text
+提取并复制	Extract & copy
+提取文字	Recognize text
+画面文字选择（系统实况文本，选中后 ⌘C；关闭可拖动平移）	Live Text selection (⌘C to copy; turn off to drag and pan)
+正在识别当前帧（实时画面继续）…	Recognizing this frame while video continues…
+当前帧文字已加入课堂笔记	Frame text added to notes
+当前帧文字已提取并复制	Frame text extracted and copied
+未识别到文字	No text recognized
+正在请求摄像头权限	Requesting camera permission
+请在系统设置中允许摄像头访问	Allow camera access in System Settings
+请在系统设置允许麦克风录音	Allow microphone access in System Settings
+正在连接：	Connecting: 
+设备已不可用，请刷新摄像头列表	Device unavailable. Refresh the camera list.
+等待设备视频帧	Waiting for camera frames
+等待画面	Waiting for video
+已收到摄像头画面	Camera frames received
+无法切换到此设备，已保留原摄像头	Could not switch devices. The previous camera is retained.
+无线连接断开，恢复本机摄像头	Wireless disconnected; returning to the local camera
+无法打开此图片，或图片像素过大	Could not open this image, or its pixel dimensions are too large
+录制当前画面	Record processed video
+停止录像	Stop video
+麦克风录音	Record microphone
+停止录音	Stop audio
+正在录制	Recording
+视频录制包含当前处理画面与批注；录音单独保存	Video includes processing and annotations. Audio is saved separately.
+正在录制处理后的画面（无音轨，可同时单独录音）	Recording processed video without an audio track. Record audio separately if needed.
+正在录音：系统默认麦克风采集环境及说话声	Recording ambient sound and speech from the system default microphone
+正在完成录像文件…	Finalizing video…
+录像已保存	Video saved
+录像写入失败	Video writing failed
+录像保存失败	Video could not be saved
+录音已保存	Audio saved
+录音编码失败	Audio encoding failed
+停止所有画面的录制并退出？	Stop recording all views and quit?
+会先完成并保存两路录像和录音文件。	Both views' video and audio files will be finalized first.
+保存并退出	Save & quit
+取消	Cancel
+场景名称	Scene name
+保存场景	Save scene
+恢复场景	Restore scene
+删除场景	Delete scene
+自动恢复相同场景	Restore matching scene automatically
+场景预设保存在本机	Scene presets are stored locally
+场景已保存	Scene saved
+暂无画面	No frame available
+ · 自动恢复需连续三次严格匹配；首次使用请核验结果	 · Automatic restore requires three strict matches. Verify results.
+导入…	Import…
+导出笔记	Export notes
+复制	Copy
+分享笔记到系统应用…	Share notes…
+存入 MedCore 私人知识点	Save as private MedCore knowledge
+拖入文档或图片 → 转为可编辑文字；文档版式和图片不会保留	Drop documents or images to extract editable text. Original layout and embedded images are not retained.
+笔记自动保存在本机	Notes are saved automatically on this Mac
+正在导入，请稍候再添加文件	Import in progress. Wait before adding more files.
+正在导入：	Importing: 
+导入完成，已保存为可编辑文字	Imported and saved as editable text
+保存失败：	Save failed: 
+导出失败：	Export failed: 
+已导出：	Exported: 
+请先输入笔记	Enter some notes first
+已交给 MedCore 导入服务，请在知识库刷新确认	Sent to MedCore's import service. Refresh its knowledge library to confirm.
+MedCore导入服务不可用：请打开MedCore后重试，或使用系统分享菜单	MedCore's import service is unavailable. Open MedCore and retry, or use system sharing.
+搜索 MedCore	Search MedCore
+刷新	Refresh
+选择数据目录	Choose data folder
+打开 MedCore	Open MedCore
+加入课堂笔记	Add to notes
+未找到 MedCore 数据库，请选择 MedCore 数据目录。	MedCore database not found. Choose its data folder.
+ · 私人	 · Private
+搜索本机应用	Search installed apps
+添加应用…	Add app…
+正在读取本机应用	Reading installed apps
+正在扫描已安装应用…	Scanning installed apps…
+固定推荐 · 可排序、取消固定或隐藏	Pinned · reorder, unpin or hide
+常用推荐	Suggested apps
+全部应用 · 包括已隐藏应用	All apps · includes hidden items
+展开全部已安装应用	Show all installed apps
+固定推荐	Pin
+取消固定	Unpin
+隐藏此推荐	Hide suggestion
+恢复推荐	Restore suggestion
+设定分类	Set category
+笔记	Notes
+通讯	Communication
+其他	Other
+网页与系统文件	Web & system files
+浏览器	Browser
+访达 / Macintosh HD	Finder / Macintosh HD
+导入文件到笔记	Import files into notes
+废纸篓	Trash
+已打开：	Opened: 
+AI/笔记/通讯分类采用名称识别，可手动修正；取消推荐不会卸载应用。系统分享仍在笔记页。	AI, notes and communication categories use name matching and can be corrected. Hiding a suggestion does not uninstall it.
+打开图片…	Open image…
+保存课堂图片…	Save classroom image…
+打印当前画面…	Print current frame…
+课堂	Classroom
+冻结 / 恢复实时	Freeze / resume
+提取当前帧文字并复制	Extract frame text & copy
+放大画面	Zoom in
+缩小画面	Zoom out
+画面实际大小	Actual size
+复制课堂图片	Copy classroom image
+进入 / 退出全屏	Enter / exit full screen
+不支持此导出格式	Unsupported export format
+不支持的文件格式：	Unsupported file format: 
+图片无法读取或过大	The image could not be read or is too large
+PDF无法读取或超过100页	The PDF could not be read or exceeds 100 pages
+PDF分页失败	PDF pagination failed
+PDF初始化失败	Could not initialize PDF output
+文件超过64MB，请拆分导入	The file exceeds 64 MB. Split it before importing.
+文本不是 UTF-8 或 UTF-16 编码	Text is not encoded in UTF-8 or UTF-16
+Numbers没有导出可读表格	Numbers did not export a readable table
+转换失败	Conversion failed
+需要已安装的 Pages/Numbers 及系统自动化授权：	Pages/Numbers and automation permission are required: 
+笔记超过 XLSX 行数或单元格文字限制，请导出 Word 或 TXT	Notes exceed XLSX row or cell limits. Export Word or TXT instead.
+表格打包失败	Could not create the spreadsheet package
+TLS证书生成失败	Could not generate a TLS certificate
+TLS证书读取失败	Could not read the TLS certificate
+无法载入本机TLS身份	Could not load the local TLS identity
+导入与导出	Import & export
+导入前预览和编辑	Preview and edit before import
+导入预览	Import preview
+取消导入	Cancel import
+合并到课堂笔记	Merge into classroom notes
+已合并选中内容并保存	Selected content merged and saved
+已取消预览，原笔记保持不变	Preview canceled. Existing notes are unchanged.
+每批最多导入20个文件	Import up to 20 files per batch
+导入已取消，已完成的结果保留	Import canceled. Completed results are retained.
+导入完成，请检查预览后合并	Import complete. Review the preview before merging.
+选择需要合并的文件，可先编辑识别结果。以纯文本导入，表格保留制表符；不执行公式、宏或网页脚本。	Select files to merge and edit recognized text. Imports are plain text with tab-separated tables. Formulas, macros and web scripts are not executed.
+Word、PDF、Excel、PowerPoint、Markdown、HTML、ODT、iWork和常见文本/图片。表格与文档以可编辑文字导入，不能完整保留版式。	Import Word, PDF, Excel, PowerPoint, Markdown, HTML, ODT, iWork, text and images. Editable text is retained; full original layout is not.
+上下双画面	Stacked cameras
+左右双画面	Side-by-side cameras
+⌘⌥1 / 2 定位画面 · 笔记固定在右侧	⌘⌥1 / 2 focus a camera · Notes stay on the right
+定位画面1	Focus camera 1
+定位画面2	Focus camera 2
+当前操作画面	Active camera
+操作此画面	Use this camera
+一键开始录制	Start recording
+停止并保存课堂	Stop and save
+录制范围	Record
+课堂画面	Camera picture
+整个工作区	Whole workspace
+仅录音	Audio only
+音轨与转录设置	Audio and transcription
+收起录音设置	Hide audio settings
+打开保存位置	Open recordings folder
+环境人声	Classroom microphone
+个人口述	Personal narration
+课件系统声音	Presentation audio
+教师麦克风	Classroom input
+个人麦克风	Personal input
+请选择	Choose input
+课件声音来源	Presentation sound source
+全部系统播放声音	All system audio
+刷新播放应用	Refresh audio apps
+轻度人声降噪	Gentle voice noise reduction
+48kHz 无损音轨（ALAC）	48 kHz lossless audio (ALAC)
+实时转录到当前笔记（本地）	Live on-device transcription to notes
+语音语言	Speech language
+普通话	Mandarin
+专业词汇，用中文逗号分隔	Technical terms, separated by ，
+导出独立音轨	Export separate audio tracks
+暂停环境	Pause classroom mic
+暂停口述	Pause narration
+暂停课件声音	Pause presentation audio
+统一时间轴 · 原始独立音轨 · 可选课堂画面或整个工作区	One timeline · Separate audio tracks · Camera or workspace recording
+课堂知识联动	MedCore classroom links
+展开	Expand
+收起	Collapse
+关键词（可手动修正）	Keywords (editable)
+匹配	Find matches
+识别黑板关键词，匹配本机 MedCore 教材与题库	Match board keywords with local MedCore knowledge and questions
+加入笔记	Add to notes
+提交并同步 MedCore	Submit and sync to MedCore
+自评正确	Mark correct
+自评错误	Mark incorrect
+保存当前批注快照	Save annotated snapshot
+PNG 图片（含批注快照）	PNG images with saved annotations
+JPEG 图片（含批注快照）	JPEG images with saved annotations
+AI转录校对（按需发送）	AI transcript repair (on demand)
+完整API地址（兼容Chat Completions）	Full Chat Completions-compatible API URL
+模型名称	Model name
+API密钥（保存在macOS钥匙串）	API key (stored in macOS Keychain)
+发送当前笔记进行校对…	Send current notes for repair…
+AI校对预览	Review AI correction
+作为校对稿追加（保留原文）	Append corrected draft, keeping original
+文字清晰	Text clarity
+源画质	Capture quality
+细节4K	Detail 4K
+高清1080p	HD 1080p
+流畅720p	Smooth 720p
+放大重建	Upscale reconstruction
+关闭	Off
+2× 像素	2× pixels
+4× 像素	4× pixels
+GPU空间重建提高放大后的输出分辨率；实时最高4K，冻结最高8K。重建不能保证恢复原图缺失的小字。	GPU spatial reconstruction increases output resolution: up to 4K live or 8K frozen. Missing small text cannot be reliably recovered.
+仅点击发送后，将当前笔记文字交给你指定的服务；不上传音频、画面或MedCore题库。校对结果先预览，原文保留。	Only send notes to your configured service when you click Send. Audio, images and MedCore questions are not sent. Review changes while retaining the original.
+请检查专业术语、数字和否定词；校对可能出错。	Verify technical terms, numbers and negatives. AI corrections may be wrong.
+环境与口述同时录制需两只不同输入设备；系统声音单独一轨。人声无法仅靠同一麦克风可靠分离。当前不接收手机麦克风音轨。轻度降噪为低频过滤和噪声门，不能只保留教师声音。	Use separate input devices for classroom and personal speech. System audio has its own track. A single microphone cannot reliably isolate speakers. Phone microphones are not received. Gentle noise reduction applies a high-pass filter and noise gate; it does not isolate the teacher.
+悬浮课堂笔记	Floating classroom notes
+正式笔记将在这里显示	Submitted notes appear here
+写一句，回车加入正式笔记	Write a sentence; press Return to add it
+回车提交并清空输入 · 拖动标题移动 · Esc退出全屏	Return submits and clears · Drag the title to move · Esc exits full screen
+滚动灵敏度	Scroll sensitivity
+固定本组练习（暂停自动更新）	Keep this practice set (pause automatic updates)
+已清空，请输入新关键词	Cleared. Enter new keywords.
+画面工具	Camera tools
+工具分类	Tool category
+设备	Devices
+取景	Framing
+画质	Quality
+补全	Occlusion
+场景	Scenes
+显示方式	Display mode
+系统实况文本选择 ⌘C	System Live Text selection ⌘C
+存为笔记批注快照	Save annotated note snapshot
+抑制强度	Reduction strength
+先记住无遮挡画面，再标定需要补全的区域。	Remember an unobstructed frame, then select the occluded area.
+补全区域显示历史内容，并非当前实时内容；移动镜头或内容更新后请重新记忆。	The patch shows historical content. Remember a new frame after moving the camera or changing the content.
+导出	Export
+文档	Documents
+表格	Tables
+数据	Data
+图片	Images
+更多	More
+复制笔记	Copy notes
+AI连接与校对…	AI connection and transcript repair…
+AI连接与转录校对	AI connection and transcript repair
+分享笔记	Share notes
+AI与费用保护	AI and usage protection
+讲解缓存10分钟，仅保留在本机内存；新请求间隔3秒，同一请求合并；遇到429暂停至少10秒，不自动重试。	Explanations are cached in local memory for 10 minutes. New requests have a 3-second cooldown; identical requests are merged. HTTP 429 pauses requests for at least 10 seconds. No automatic retries.
+DeepSeek讲解	Explain with DeepSeek
+正在讲解…	Explaining…
+DeepSeek学习讲解	DeepSeek study explanation
+AI讲解请结合教材核对	Check AI explanations against your textbook
+复制讲解	Copy explanation
+题库选项	Question library options
+录制设置	Recording settings
+音轨与实时转录	Audio tracks and live transcription
+讲解已完成 · 已缓存10分钟	Explanation ready · Cached for 10 minutes
+已使用本机缓存 · 本次未调用API	Used local cache · No API call
+已复用同一条进行中的请求 · 没有重复调用	Reused an in-progress request · No duplicate call
+保存密钥并测试连接	Save key and test connection
+工作区	Workspace
+设置…	Settings…
+查找…	Find…
+查找下一个	Find Next
+查找上一个	Find Previous
+使用所选内容查找	Use Selection for Find
+粘贴到课堂笔记	Paste into Classroom Notes
+导入课堂笔记…	Import Classroom Notes…
+导出课堂笔记…	Export Classroom Notes…
+导出课堂笔记	Export Classroom Notes
+格式	Format
+选择保存位置…	Choose Save Location…
+开始 / 停止课堂录制	Start / Stop Classroom Recording
+设备与画面工具	Devices and Camera Tools
+连接设备…	Connect Devices…
+取景与布局…	Framing and Layout…
+画质增强…	Image Enhancement…
+遮挡补全…	Occlusion Recovery…
+场景记忆…	Scene Presets…
+批注	Annotations
+开启 / 关闭实时批注	Toggle Live Annotations
+撤销上笔批注	Undo Last Annotation
+取景与显示	Framing and Display
+复制知识点	Copy Knowledge Point
+复制题目与选项	Copy Question and Options
+复制参考解析	Copy Reference Explanation

@@ -1,0 +1,34 @@
+{
+  "id": "3d9649fa34944c1aacd13c0af1f8ed01",
+  "objective": "V-Lens 转型：按后端、构建、交叉测试、打包、审查、macOS 验证分工先核验实际工具；不修改原工程",
+  "status": "blocked",
+  "created": "2026-12-03T17:48:14.349376+00:00",
+  "steps": {
+    "ubuntu-preflight": {
+      "target": "ubuntu",
+      "status": "waiting"
+    },
+    "fedora-preflight": {
+      "target": "fedora",
+      "status": "waiting"
+    },
+    "opensuse-preflight": {
+      "target": "opensuse",
+      "status": "waiting"
+    },
+    "arch-preflight": {
+      "target": "arch",
+      "status": "waiting"
+    },
+    "windows-preflight": {
+      "target": "windows",
+      "status": "waiting"
+    },
+    "macos-vm-preflight": {
+      "target": "macos-vm",
+      "status": "waiting"
+    }
+  },
+  "error": "ubuntu 离线；保留进度，恢复后 resume",
+  "updated": "2026-12-03T17:48:14.357109+00:00"
+}

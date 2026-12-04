@@ -1,0 +1,8 @@
+{
+  "command": "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --scratch-path /tmp/vlens-native-audit-20261204 --disable-automatic-resolution",
+  "status": "cancelled_during_dependency_download",
+  "exit_code": 130,
+  "tests_executed": 0,
+  "reason": "fresh scratch required about 731 MB of binary dependencies; source audit did not change native code",
+  "passed": false
+}

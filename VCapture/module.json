@@ -1,0 +1,35 @@
+{
+  "module": "V-Capture",
+  "version": "0.0.1",
+  "kind": "legacy-source-capability-catalog",
+  "runtime": "existing ClassroomLens native engine",
+  "physical_package_extracted": false,
+  "assets": {
+    "capture": [
+      "Sources/ClassroomLens/App.swift",
+      "Companion/CompanionApp.swift"
+    ],
+    "transport": [
+      "Sources/ClassroomLens/LiveVideoCodec.swift",
+      "Sources/ClassroomLens/NearbyVideoChannel.swift",
+      "Sources/ClassroomLens/AndroidReceiver.swift",
+      "Shared/NearbyLink.swift"
+    ],
+    "recording": [
+      "Sources/ClassroomLens/LectureRecorder.swift",
+      "MeetingService/recorder.py"
+    ],
+    "captions": [
+      "Sources/ClassroomLens/LiveCaptions.swift",
+      "Sources/ClassroomLens/CaptionAudio.swift"
+    ],
+    "ocr_annotations": [
+      "Sources/ClassroomLens/LiveTextImage.swift",
+      "Companion/PencilOverlay.swift"
+    ],
+    "wall_sharing": [
+      "Sources/ClassroomLens/ScreenWall.swift",
+      "Sources/ClassroomLens/MeetingSession.swift"
+    ]
+  }
+}

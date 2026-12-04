@@ -1,0 +1,47 @@
+{
+  "objective": "V-Lens 转型：按后端、构建、交叉测试、打包、审查、macOS 验证分工先核验实际工具；不修改原工程",
+  "steps": [
+    {
+      "key": "ubuntu-preflight",
+      "target": "ubuntu",
+      "kind": "command",
+      "text": "uname -s; command -v python3; command -v swift; command -v node; command -v git; true",
+      "timeout": 30
+    },
+    {
+      "key": "fedora-preflight",
+      "target": "fedora",
+      "kind": "command",
+      "text": "uname -s; command -v python3; command -v swift; command -v node; command -v git; true",
+      "timeout": 30
+    },
+    {
+      "key": "opensuse-preflight",
+      "target": "opensuse",
+      "kind": "command",
+      "text": "uname -s; command -v python3; command -v swift; command -v node; command -v git; true",
+      "timeout": 30
+    },
+    {
+      "key": "arch-preflight",
+      "target": "arch",
+      "kind": "command",
+      "text": "uname -s; command -v python3; command -v swift; command -v node; command -v git; true",
+      "timeout": 30
+    },
+    {
+      "key": "windows-preflight",
+      "target": "windows",
+      "kind": "command",
+      "text": "$PSVersionTable.PSVersion.ToString(); Get-Command python,git,node -ErrorAction SilentlyContinue | Select-Object Name,Source",
+      "timeout": 30
+    },
+    {
+      "key": "macos-vm-preflight",
+      "target": "macos-vm",
+      "kind": "command",
+      "text": "uname -s; command -v python3; command -v swift; command -v node; command -v git; true",
+      "timeout": 30
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+private/
+data/
+.venv/
+__pycache__/

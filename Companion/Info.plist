@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>课堂笔记与教材</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.image</string>
+				<string>public.text</string>
+				<string>public.json</string>
+				<string>com.adobe.pdf</string>
+				<string>public.data</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleName</key>
+	<string>课堂扩屏</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.1</string>
+	<key>CFBundleVersion</key>
+	<string>41</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array><string>chatgpt</string><string>claude</string><string>deepseek</string><string>grok</string><string>googledrive</string><string>googledocs</string><string>googlegmail</string></array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_classroom-lens._tcp</string>
+		<string>_lens-video._tcp</string>
+		<string>_classroom-lens._udp</string>
+		<string>_screenlens._tcp</string>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>采集并共享课堂画面，可切换前后摄像头或系统支持的外接摄像头。</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>发现并连接附近的课堂扩屏设备。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>用于录制课堂声音、口述笔记和实时字幕。手动开启共享后，可将麦克风声音发送到已配对的字幕接收端。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>在本机将课堂声音转录为笔记或实时字幕。</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+</dict>
+</plist>

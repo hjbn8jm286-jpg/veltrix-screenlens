@@ -1,0 +1,6 @@
+aiohttp==3.13.5
+livekit-api==1.2.3
+livekit==1.2.1
+av==12.3.0
+numpy==1.26.4
+pillow==11.3.0

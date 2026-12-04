@@ -1,0 +1,22 @@
+services:
+  broker:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    env_file: ./private/.env
+    volumes: ["./private/state:/var/lib/classroom"]
+  media:
+    image: livekit/livekit-server:v1.13.11
+    restart: unless-stopped
+    network_mode: host
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes: ["./private/livekit.yaml:/etc/livekit.yaml:ro"]
+    depends_on: [broker]
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    network_mode: host
+    environment: { MEETING_DOMAIN: "${MEETING_DOMAIN:?set the meeting domain}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro","caddy_data:/data"]
+    depends_on: [broker, media]
+volumes: { caddy_data: {} }

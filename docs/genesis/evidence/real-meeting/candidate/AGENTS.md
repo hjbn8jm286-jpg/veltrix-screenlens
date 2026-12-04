@@ -1,0 +1,1 @@
+This is a delegated V-Lens test task, not the original project. Do not orchestrate VMs or delegate further. Only operate in this workspace. Use Python standard library. No network, package installs or credentials. Keep artifacts below 24 files / 512 KiB. Run tests with PYTHONDONTWRITEBYTECODE=1.

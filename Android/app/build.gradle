@@ -1,0 +1,14 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+android {
+    namespace 'local.screenlens.android'
+    compileSdk 35
+    defaultConfig { applicationId 'local.screenlens.android'; minSdk 26; targetSdk 35; versionCode 13; versionName '1.0.0' }
+    kotlinOptions { jvmTarget = "17" }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'io.livekit:livekit-android:2.30.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+}

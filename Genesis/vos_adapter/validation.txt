@@ -1,0 +1,12 @@
+
+running 5 tests
+test tests::status_reports_only_measured_values ... ok
+test tests::request_roundtrip_and_exact_size ... ok
+test tests::capabilities_do_not_advertise_execution_or_stop ... ok
+test tests::stop_fails_closed_and_unknown_operation_is_unsupported ... ok
+test tests::version_flags_payload_and_response_rejected ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+PASS VOS AArch64 metadata compilation against existing SDK; bytes=1241895
+NOT RUN: linking, VOS boot, runtime IPC, native Agent acceptance
