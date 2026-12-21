@@ -306,8 +306,12 @@ class ChannelsAndGatewayTests(unittest.TestCase):
             bus.vision.publish_frame_ref("a", "scr", 1, 1, "x")
 
     def test_mic_asr_binary_compiles_and_asr_source_marked(self):
-        path = ensure_binary()
-        self.assertTrue(path.is_file())
+        with tempfile.TemporaryDirectory() as cache:
+            path = ensure_binary(Path(cache))
+            self.assertTrue(path.is_file())
+            # An interrupted signing step must not leave a reusable executable.
+            path.write_bytes(b"broken")
+            self.assertGreater(ensure_binary(Path(cache)).stat().st_size, 6)
         bus = FiveChannelBus()
         ev = bus.voice.ingest_asr_fragment(
             "h", 1, "hello from inject", 0, 500, is_final=True, source="text_inject",

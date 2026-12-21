@@ -41,12 +41,36 @@ def ensure_binary(bin_dir: Path | None = None, disk_guard: DiskGuard | None = No
     app = app_bundle_path(bin_dir)
     out = binary_path(bin_dir)
     disk = disk_guard or DiskGuard(check_path="/System/Volumes/Data")
-    if out.is_file() and out.stat().st_mtime >= SOURCE.stat().st_mtime:
-        return out
     if not SOURCE.is_file():
         raise MicASRError(f"Missing Swift source: {SOURCE}")
     if not INFO_PLIST.is_file():
         raise MicASRError(f"Missing Info.plist: {INFO_PLIST}")
+    if (out.is_file() and out.stat().st_mtime >= max(SOURCE.stat().st_mtime, INFO_PLIST.stat().st_mtime)
+            and subprocess.run(["codesign", "--verify", str(app)],
+                               capture_output=True, timeout=30).returncode == 0):
+        return out
+
+    # File Provider can add Finder metadata to the cache during compilation.
+    # Sign locally first and never reuse an incomplete build after a failed signing.
+    with tempfile.TemporaryDirectory(prefix="vlens-sign-") as stage:
+        signed = _build_signed(Path(stage), disk)
+        # Verify with strict metadata checks before the sync provider adds its
+        # FinderInfo attribute. Verify the signature again at the destination.
+        strict = subprocess.run(["codesign", "--verify", "--strict", str(signed)],
+                                capture_output=True, text=True, timeout=30)
+        if strict.returncode:
+            raise MicASRError("signed bundle validation failed: " + strict.stderr[-2000:])
+        shutil.copytree(signed, app, dirs_exist_ok=True, copy_function=shutil.copy)
+        verify = subprocess.run(["codesign", "--verify", str(app)],
+                                capture_output=True, text=True, timeout=30)
+        if verify.returncode:
+            raise MicASRError("signature verification failed: " + verify.stderr[-2000:])
+    return out
+
+
+def _build_signed(stage: Path, disk: DiskGuard) -> Path:
+    app = app_bundle_path(stage)
+    out = binary_path(stage)
     swiftc = shutil.which("swiftc")
     if not swiftc:
         raise MicASRError("swiftc unavailable")
@@ -56,7 +80,7 @@ def ensure_binary(bin_dir: Path | None = None, disk_guard: DiskGuard | None = No
     macos = app / "Contents" / "MacOS"
     macos.mkdir(parents=True, exist_ok=True)
     plist_dst = app / "Contents" / "Info.plist"
-    shutil.copy2(INFO_PLIST, plist_dst)
+    shutil.copyfile(INFO_PLIST, plist_dst)
 
     entitlements = app.parent / "vlens-mic.entitlements"
     entitlements.write_text(
@@ -103,7 +127,7 @@ def ensure_binary(bin_dir: Path | None = None, disk_guard: DiskGuard | None = No
         out.chmod(0o755)
     except OSError:
         pass
-    return out
+    return app
 
 
 _EMPTY_SPEECH_ERRORS = frozenset({

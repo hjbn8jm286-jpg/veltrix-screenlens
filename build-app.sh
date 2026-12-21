@@ -6,7 +6,8 @@ build_dir="${TMPDIR:-/tmp}/screenlens-native-build"
 if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]]; then
     export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
-swift build --scratch-path "$build_dir" -c "${CONFIGURATION:-release}"
+swift build --scratch-path "$build_dir" -c "${CONFIGURATION:-release}" \
+    -Xlinker -rpath -Xlinker '@executable_path/../Frameworks'
 artifact="$PWD/dist/ClassroomLens.app"
 # File Provider may add FinderInfo while codesign is working. Even if the
 # build cache is synced, sign in a fresh, local per-user directory.
@@ -26,7 +27,6 @@ for framework in LiveKitWebRTC RustLiveKitFFI; do
 done
 ditto "$products/LiveKit_LiveKit.bundle" "$app/Contents/Resources/LiveKit_LiveKit.bundle"
 ditto "$products/MedCore_MedCoreCore.bundle" "$app/Contents/Resources/MedCore_MedCoreCore.bundle"
-install_name_tool -add_rpath '@executable_path/../Frameworks' "$app/Contents/MacOS/ClassroomLens"
 cp MeetingService/{*.py,*.command,requirements.txt,README.md} "$app/Contents/Resources/MeetingService/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

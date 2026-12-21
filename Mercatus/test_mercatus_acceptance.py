@@ -9,7 +9,7 @@ Executes every single mandatory requirement end-to-end with ZERO mocks:
 6. Binds distinct applications/plugins & least-privilege tools to each Bot (and proves unauthorized
    tool access, wildcard permission, cross-hirer context leakage, bot-hiring-bot, and AURUM IV are blocked).
 7. Proves 3 real independent OS subprocesses (3 distinct PIDs, isolated workspaces, real local
-   Ollama `gpt-oss-20b:latest` inference with real token telemetry + real sandboxed plugin tools).
+   Ollama inference (default `gpt-oss-20b:latest`, override via VLENS_TEST_OLLAMA_MODEL) with real token telemetry + real sandboxed plugin tools).
 8. Forms meeting resolution -> user-authorized task creation -> Bots execute real tasks & return SHA-256 artifacts.
 9. Real-time VTX metering across distinct funding sources & distinct model-level rate cards.
 10. Triggers budget exhaustion on Budgeted Bot -> verifies safe inference stop + saved checkpoint + no auto-top-up.
@@ -21,9 +21,11 @@ Executes every single mandatory requirement end-to-end with ZERO mocks:
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +47,16 @@ from veltrix_treaty.mercatus_federation import (  # noqa: E402
     FederatedBotBridge,
     FederationBotError,
 )
+
+
+class TestWorkerTelemetry(unittest.TestCase):
+    def test_missing_counts_are_not_billable(self):
+        from Mercatus.bot_worker import _call_local_ollama
+
+        with patch("Mercatus.bot_worker.urllib.request.urlopen") as call:
+            call.return_value.__enter__.return_value.read.return_value = b'{"response":"ok"}'
+            with self.assertRaisesRegex(ValueError, "token counts"):
+                _call_local_ollama("fixture", "question")
 
 
 class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
@@ -145,7 +157,10 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
 
                 # 4. Hire 3 Bots with Self-Funded, User-Funded, and Budgeted modes + issue 3 Passports
                 #    + bind distinct least-privilege plugins + admit into SAME V-Lens meeting (Channel 2)
+                # The metering fixtures keep their fixed test tariffs regardless of local model.
+                model_tag = os.environ.get("VLENS_TEST_OLLAMA_MODEL", "gpt-oss-20b:latest")
                 s_self = orch.hire_authorize_and_invite_bot(
+                    model_tag=model_tag,
                     agent_id="bot_architect",
                     hirer_acct=2,
                     hirer_label="alice",
@@ -159,6 +174,7 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
                     plugin_scope_mask=0b0001,
                 )
                 s_user = orch.hire_authorize_and_invite_bot(
+                    model_tag=model_tag,
                     agent_id="bot_security",
                     hirer_acct=2,
                     hirer_label="alice",
@@ -173,6 +189,7 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
                 )
                 # Tight cap of 65 units so second high-tier call triggers real budget exhaustion!
                 s_budget = orch.hire_authorize_and_invite_bot(
+                    model_tag=model_tag,
                     agent_id="bot_treasury",
                     hirer_acct=2,
                     hirer_label="alice",
@@ -211,7 +228,7 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
                     )
                 self.assertEqual(bot_hire_deny.exception.error, "privilege_escalation_or_forbidden_action")
 
-                # 5. Each Bot executes REAL local Ollama gpt-oss-20b:latest inference + authorized plugin tool!
+                # 5. Each Bot executes REAL local Ollama inference + authorized plugin tool!
                 sp1 = orch.bot_speak_with_real_inference(
                     "bot_architect",
                     "Confirm your independent PID and propose 1 check for integer ledger conservation.",
@@ -229,6 +246,7 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
                 )
                 for sp in (sp1, sp2, sp3):
                     self.assertTrue(sp["metrics"]["real_local_model"])
+                    self.assertEqual(sp["metrics"]["model"], model_tag)
                     self.assertGreater(sp["metrics"]["input_tokens"], 0)
                     self.assertGreater(sp["metrics"]["output_tokens"], 0)
                     self.assertTrue(len(sp["reply"]) > 0)

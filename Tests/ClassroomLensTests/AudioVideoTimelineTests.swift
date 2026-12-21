@@ -16,11 +16,11 @@ final class AudioVideoTimelineTests:XCTestCase {
             let time=CMTimeAdd(epoch,CMTime(value:Int64(index*4800),timescale:48000))
             let teacher=try pcm(time:time,frequency:440),personal=try pcm(time:time,frequency:880)
             mux.pause("个人口述",index>=2 && index<=3)
-            mux.queue.async{mux.appendImage(image,hostTime:time);mux.appendAudio(teacher,name:"环境人声");mux.appendAudio(personal,name:"个人口述")}
+            mux.queue.sync{mux.appendImage(image,hostTime:time);mux.appendAudio(teacher,name:"环境人声");mux.appendAudio(personal,name:"个人口述")}
             try await Task.sleep(for:.milliseconds(35))
         }
         try await Task.sleep(for:.milliseconds(100))
-        try await withCheckedThrowingContinuation{(continuation:CheckedContinuation<Void,Error>) in mux.queue.async{mux.finish{continuation.resume(with:$0)}}}
+        try await withCheckedThrowingContinuation{(continuation:CheckedContinuation<Void,Error>) in mux.queue.sync{mux.finish{continuation.resume(with:$0)}}}
         let asset=AVURLAsset(url:file),audio=try await asset.loadTracks(withMediaType:.audio),video=try await asset.loadTracks(withMediaType:.video)
         XCTAssertEqual(audio.count,2);XCTAssertEqual(video.count,1)
         let first=try await audio[0].load(.timeRange),second=try await audio[1].load(.timeRange),picture=try await video[0].load(.timeRange)

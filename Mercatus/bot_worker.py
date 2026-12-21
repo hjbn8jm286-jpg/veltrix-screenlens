@@ -49,14 +49,16 @@ def _call_local_ollama(model: str, prompt: str, *, num_predict: int = 48, timeou
         text = thinking[:240]
     in_tok = int(raw.get("prompt_eval_count") or 0)
     out_tok = int(raw.get("eval_count") or 0)
+    if not text or in_tok <= 0 or out_tok <= 0:
+        raise ValueError("incomplete Ollama response or missing token counts")
     # Reasoning tokens estimated from thinking segment only when model emitted thinking
     reason_tok = max(0, len(thinking.split())) if thinking else 0
     return {
         "model": model,
         "vendor": "local-ollama",
         "text": text,
-        "input_tokens": max(1, in_tok),
-        "output_tokens": max(1, out_tok),
+        "input_tokens": in_tok,
+        "output_tokens": out_tok,
         "cached_tokens": 0,
         "reasoning_tokens": reason_tok,
         "wall_ms": wall_ms,
@@ -209,7 +211,7 @@ def main() -> int:
                     "reply": inf["text"],
                     "metrics": {
                         "vendor": inf["vendor"],
-                        "model": "gpt-oss-20b",
+                        "model": inf["model"],
                         "input_tokens": inf["input_tokens"],
                         "output_tokens": inf["output_tokens"],
                         "cached_tokens": inf["cached_tokens"],

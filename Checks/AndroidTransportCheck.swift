@@ -4,7 +4,7 @@ import Foundation
     @MainActor static func main() async throws {
         let receiver = AndroidReceiver()
         let lock = NSLock(); var frames = 0
-        receiver.onFrame = { data in if data == Data("synthetic-frame".utf8) { lock.lock(); frames += 1; lock.unlock() } }
+        receiver.onFrame = { data in if data == Data("synthetic-frame".utf8) { lock.withLock { frames += 1 } } }
         receiver.start()
         for _ in 0..<150 where receiver.port.isEmpty { try await Task.sleep(for:.milliseconds(100)) }
         guard let port = Int(receiver.port), port > 0 else { throw NoteError(text:"TLS listener failed: "+receiver.status) }
@@ -34,7 +34,7 @@ import Foundation
         input.fileHandleForWriting.write(data);try input.fileHandleForWriting.close()
         while process.isRunning { try await Task.sleep(for:.milliseconds(50)) }
         guard process.terminationStatus==0 else { throw NoteError(text:"TLS client checks failed") }
-        lock.lock();let count=frames;lock.unlock();precondition(count==1)
+        let count = lock.withLock { frames };precondition(count==1)
         receiver.stop()
     }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 import CoreMedia
 import VideoToolbox

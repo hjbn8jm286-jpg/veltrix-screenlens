@@ -79,6 +79,19 @@ final class LectureMuxer {
         var timing=CMSampleTimingInfo();guard CMSampleBufferGetSampleTimingInfo(sample,at:0,timingInfoOut:&timing)==noErr else{return nil};var size=CMSampleBufferGetSampleSize(sample,at:0);var copy:CMSampleBuffer?
         guard CMSampleBufferCreateReady(allocator:kCFAllocatorDefault,dataBuffer:data,formatDescription:format,sampleCount:CMSampleBufferGetNumSamples(sample),sampleTimingEntryCount:1,sampleTimingArray:&timing,sampleSizeEntryCount:1,sampleSizeArray:&size,sampleBufferOut:&copy)==noErr,let copy else{return nil};return copy
     }
+    // Serialize the first frame and shutdown with the capture callbacks.
+    func enqueueFirstFrame(_ image: CGImage, at time: CMTime) {
+        queue.async { self.appendImage(image, hostTime: time) }
+    }
+
+    func shutdown(completion: @escaping @MainActor @Sendable (Result<Void, Error>) -> Void) {
+        queue.async {
+            self.finish { result in
+                DispatchQueue.main.async { completion(result) }
+            }
+        }
+    }
+
     func finish(_ completion:@escaping(Result<Void,Error>)->Void){
         guard let writer else{completion(.success(()));return};self.writer=nil
         guard writer.status == .writing else{completion(.failure(writer.error ?? MediaRecorder.RecorderError.configuration));return}
@@ -87,20 +100,53 @@ final class LectureMuxer {
     }
 }
 
-final class LectureAudioInput:NSObject,AVCaptureAudioDataOutputSampleBufferDelegate {
-    let session=AVCaptureSession()
-    let name:String
-    let queue:DispatchQueue
-    var receive:((CMSampleBuffer,String)->Void)?
-    var noiseReduction=false
-    private let noiseFilter=VoiceNoiseFilter()
-    init(device:AVCaptureDevice,name:String,queue:DispatchQueue)throws {
-        self.name=name;self.queue=queue;super.init()
-        let input=try AVCaptureDeviceInput(device:device);let output=AVCaptureAudioDataOutput()
-        output.audioSettings=[AVFormatIDKey:kAudioFormatLinearPCM,AVSampleRateKey:48000,AVNumberOfChannelsKey:1,AVLinearPCMBitDepthKey:16,AVLinearPCMIsFloatKey:false,AVLinearPCMIsNonInterleaved:false]
-        guard session.canAddInput(input),session.canAddOutput(output) else{throw NoteError(text:"无法使用音频输入："+device.localizedName)}
-        session.addInput(input);session.addOutput(output);output.setSampleBufferDelegate(self,queue:queue)
+// AVCaptureSession start/stop are blocking. Serialize them off the main
+// actor and deliver samples only on the muxer's queue.
+private actor LectureCaptureSession {
+    private let executor = DispatchSerialQueue(label: "classroom.lecture.capture")
+    nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
+    private let session = AVCaptureSession()
+
+    init(device: AVCaptureDevice, output: AVCaptureAudioDataOutput) throws {
+        let input = try AVCaptureDeviceInput(device: device)
+        guard session.canAddInput(input), session.canAddOutput(output) else {
+            throw NoteError(text: "无法使用音频输入：" + device.localizedName)
+        }
+        session.addInput(input)
+        session.addOutput(output)
     }
+
+    func start() -> Bool {
+        session.startRunning()
+        return session.isRunning
+    }
+
+    func stop() { session.stopRunning() }
+}
+
+final class LectureAudioInput: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
+    private let capture: LectureCaptureSession
+    let name: String
+    var receive: ((CMSampleBuffer, String) -> Void)?
+    var noiseReduction = false
+    private let noiseFilter = VoiceNoiseFilter()
+
+    init(device: AVCaptureDevice, name: String, queue: DispatchQueue) throws {
+        self.name = name
+        let output = AVCaptureAudioDataOutput()
+        output.audioSettings = [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000,
+            AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false, AVLinearPCMIsNonInterleaved: false
+        ]
+        capture = try LectureCaptureSession(device: device, output: output)
+        super.init()
+        output.setSampleBufferDelegate(self, queue: queue)
+    }
+
+    func startSession() async -> Bool { await capture.start() }
+    func stopSession() async { await capture.stop() }
+
     func captureOutput(_ output:AVCaptureOutput,didOutput sampleBuffer:CMSampleBuffer,from connection:AVCaptureConnection){receive?(noiseReduction ? noiseFilter.process(sampleBuffer):sampleBuffer,name)}
 }
 
@@ -160,7 +206,7 @@ final class LectureRecorder:NSObject,ObservableObject,SCStreamOutput,SCStreamDel
     private var activeMode=""
     private var trackEvents:[[String:Any]]=[]
     private var activeTracks:[String]=[]
-    func refreshDevices(){audioDevices=AVCaptureDevice.DiscoverySession(deviceTypes:[.microphone,.externalUnknown],mediaType:.audio,position:.unspecified).devices;if environmentID.isEmpty{environmentID=AVCaptureDevice.default(for:.audio)?.uniqueID ?? ""};if personalID.isEmpty{personalID=audioDevices.first(where:{$0.uniqueID != environmentID})?.uniqueID ?? ""}}
+    func refreshDevices(){audioDevices=AVCaptureDevice.DiscoverySession(deviceTypes:[.microphone,.external],mediaType:.audio,position:.unspecified).devices;if environmentID.isEmpty{environmentID=AVCaptureDevice.default(for:.audio)?.uniqueID ?? ""};if personalID.isEmpty{personalID=audioDevices.first(where:{$0.uniqueID != environmentID})?.uniqueID ?? ""}}
     @MainActor func refreshApplications()async{do{let content=try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:false);applications=content.applications.filter{!$0.bundleIdentifier.isEmpty}.sorted{$0.applicationName<$1.applicationName}}catch{status=error.localizedDescription}}
     @MainActor func start(image:NSImage?,sourceSlot:Int=1,sourceName:String="",destinationFolder:URL?=nil)async {
         guard !recording,!preparing,!finishing else{return};preparing=true;defer{preparing=false}
@@ -208,8 +254,8 @@ final class LectureRecorder:NSObject,ObservableObject,SCStreamOutput,SCStreamDel
             }
             if transcription {for name in activeTracks {let transcriber=LiveSpeech(locale:language,context:vocabulary.components(separatedBy:"，"));transcriber.onPartial={[weak self] text in self?.partial=name+"："+text};transcriber.onFinal={[weak self] text in self?.commitTranscript(text,track:name)};transcriber.onError={[weak self] message in self?.status="转录："+message};speech[name]=transcriber;try transcriber.start()}}
             for stream in streams {try await stream.startCapture()}
-            for source in microphones {let running=await withCheckedContinuation{continuation in engine.queue.async{source.session.startRunning();continuation.resume(returning:source.session.isRunning)}};guard running else{throw NoteError(text:"麦克风未能开始采集，请检查输入设备")}}
-            if mode=="课堂画面",let cg=image?.cgImage(forProposedRect:nil,context:nil,hints:nil){let hostTime=CMClockGetTime(CMClockGetHostTimeClock());engine.queue.async{engine.appendImage(cg,hostTime:hostTime)};capturedVideo=true}
+            for source in microphones {let running = await source.startSession();guard running else{throw NoteError(text:"麦克风未能开始采集，请检查输入设备")}}
+            if mode=="课堂画面",let cg=image?.cgImage(forProposedRect:nil,context:nil,hints:nil){let hostTime=CMClockGetTime(CMClockGetHostTimeClock());engine.enqueueFirstFrame(cg, at: hostTime);capturedVideo=true}
             recording=true;status="录制中 · "+sourceName+" · "+activeMode+" · "+(activeTracks.isEmpty ? "无音轨":activeTracks.joined(separator:" / "))
             saveManifest()
         }catch{failureReason=error.localizedDescription;status="未能开始录制："+error.localizedDescription;stop()}
@@ -233,7 +279,32 @@ final class LectureRecorder:NSObject,ObservableObject,SCStreamOutput,SCStreamDel
         speech.values.forEach{$0.stop()};speech=[:];partial=""
         saveManifest()
         let sources=microphones;microphones=[];let captured=streams;streams=[];workspaceStream=nil;let engine=mux;mux=nil
-        Task {for stream in captured {try? await stream.stopCapture()};engine?.queue.async{for source in sources{source.session.stopRunning()};engine?.finish{result in DispatchQueue.main.async{self.finishing=false;switch result{case .success:if let failure=self.failureReason{self.status="录制已提前结束："+failure+"；可查看已保存文件"}else{self.status="录制已保存 · "+self.durationText};if let file=self.lastFile{self.preferences.set(file.path,forKey:"classroom.recordings.lastFile")};case .failure(let error):self.status="录制保存失败："+error.localizedDescription};self.saveManifest()}}}}
+        Task { @MainActor in
+            for stream in captured { try? await stream.stopCapture() }
+            for source in sources { await source.stopSession() }
+            guard let engine else {
+                finishing = false
+                return
+            }
+            engine.shutdown { [weak self] result in
+                guard let self else { return }
+                self.finishing = false
+                switch result {
+                case .success:
+                    if let failure = self.failureReason {
+                        self.status = "录制已提前结束：" + failure + "；可查看已保存文件"
+                    } else {
+                        self.status = "录制已保存 · " + self.durationText
+                    }
+                    if let file = self.lastFile {
+                        self.preferences.set(file.path, forKey: "classroom.recordings.lastFile")
+                    }
+                case .failure(let error):
+                    self.status = "录制保存失败：" + error.localizedDescription
+                }
+                self.saveManifest()
+            }
+        }
     }
     private func transcribe(_ sample:CMSampleBuffer,name:String){guard speech[name]?.isActive == true else{return};if transcriptStart[name]==nil{transcriptStart[name]=max(0,CMTimeSubtract(CMSampleBufferGetPresentationTimeStamp(sample),captureEpoch).seconds)};speech[name]?.append(sample)}
     private func commitTranscript(_ text:String,track:String){guard !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return};let seconds=Int(transcriptStart.removeValue(forKey:track) ?? Date().timeIntervalSince(started));let line=String(format:"[%02d:%02d] %@：%@",seconds/60,seconds%60,track,text);transcriptText += line+"\n";onTranscript?(line);if let notesFile{do{try Data(transcriptText.utf8).write(to:notesFile,options:.atomic)}catch{status="转录文本保存失败："+error.localizedDescription}}}

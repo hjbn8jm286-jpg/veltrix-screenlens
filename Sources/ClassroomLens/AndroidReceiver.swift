@@ -33,24 +33,28 @@ final class AndroidReceiver: ObservableObject {
             for _ in 0..<100 where port.isEmpty{try? await Task.sleep(for:.milliseconds(100))}
             guard !port.isEmpty else{status="接收端未就绪";return}
             let payload=(try? JSONSerialization.data(withJSONObject:["port":port,"pin":fingerprint,"name":Host.current().localizedName ?? "Mac"])) ?? Data()
-            queue.async {
+            let transport = queue
+            let updateStatus: @MainActor @Sendable (String) -> Void = { [weak self] message in
+                self?.status = message
+            }
+            transport.async {
                 let connection=NWConnection(to:peer.endpoint,using:.tcp)
                 connection.stateUpdateHandler={state in
                     if case .ready=state {
                         var length=UInt32(payload.count).bigEndian
                         let header=withUnsafeBytes(of:&length){Data($0)}
                         connection.send(content:header+payload,completion:.contentProcessed{error in
-                            if let error{DispatchQueue.main.async{self.status=error.localizedDescription};connection.cancel();return}
+                            if let error{DispatchQueue.main.async { updateStatus(error.localizedDescription) };connection.cancel();return}
                             connection.receive(minimumIncompleteLength:1,maximumLength:1){data,_,_,_ in
-                                DispatchQueue.main.async{self.status=data==Data([1]) ? "请求已发送到 \(peer.name)，请在手机确认并填入Mac配对码" : "手机未接受邀请，请保持配套应用在前台"}
+                                DispatchQueue.main.async { updateStatus(data==Data([1]) ? "请求已发送到 \(peer.name)，请在手机确认并填入Mac配对码" : "手机未接受邀请，请保持配套应用在前台") }
                                 connection.cancel()
                             }
                         })
                     }
-                    if case .failed(let error)=state{DispatchQueue.main.async{self.status=error.localizedDescription}}
+                    if case .failed(let error)=state{DispatchQueue.main.async { updateStatus(error.localizedDescription) }}
                 }
-                connection.start(queue:self.queue)
-                self.queue.asyncAfter(deadline:.now()+8){connection.cancel()}
+                connection.start(queue:transport)
+                transport.asyncAfter(deadline:.now()+8){connection.cancel()}
             }
         }
     }
@@ -146,9 +150,13 @@ final class AndroidReceiver: ObservableObject {
             let targetPort=port
             let localPort = String(49777 - (Int(listeningPort) - 49778))
             status="正在检查USB调试授权…"
-            queue.async {
+            let transport = queue
+            let updateStatus: @MainActor @Sendable (String) -> Void = { [weak self] message in
+                self?.status = message
+            }
+            transport.async {
                 let candidates=[FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Android/sdk/platform-tools/adb").path,"/opt/homebrew/bin/adb","/usr/local/bin/adb"]
-                guard let adb=candidates.first(where:{FileManager.default.isExecutableFile(atPath:$0)}) else {DispatchQueue.main.async{self.status="未安装Android平台工具，可改用USB网络IP直连"};return}
+                guard let adb=candidates.first(where:{FileManager.default.isExecutableFile(atPath:$0)}) else {DispatchQueue.main.async { updateStatus("未安装Android平台工具，可改用USB网络IP直连") };return}
                 func run(_ args:[String]) throws -> String {
                     let p=Process();p.executableURL=URL(fileURLWithPath:adb);p.arguments=args
                     let pipe=Pipe();p.standardOutput=pipe;p.standardError=pipe;try p.run()
@@ -159,10 +167,10 @@ final class AndroidReceiver: ObservableObject {
                 do {
                     let listing=try run(["devices"])
                     let devices=listing.components(separatedBy:.newlines).map{$0.split(whereSeparator:{$0.isWhitespace}).map(String.init)}.filter{$0.count>=2 && $0[1]=="device"}
-                    guard devices.count==1 else {DispatchQueue.main.async{self.status=listing.contains("unauthorized") ? "请解锁安卓手机，在手机确认允许这台Mac进行USB调试后重试" : "请连接且仅保留一台已授权的安卓设备"};return}
+                    guard devices.count==1 else {DispatchQueue.main.async { updateStatus(listing.contains("unauthorized") ? "请解锁安卓手机，在手机确认允许这台Mac进行USB调试后重试" : "请连接且仅保留一台已授权的安卓设备") };return}
                     _ = try run(["-s",devices[0][0],"reverse","tcp:"+localPort,"tcp:"+targetPort])
-                    DispatchQueue.main.async{self.status="USB转发已就绪：在安卓应用点击USB直连，地址127.0.0.1、端口\(localPort)，使用本页校验码及配对码"}
-                } catch {DispatchQueue.main.async{self.status="USB配置失败："+error.localizedDescription}}
+                    DispatchQueue.main.async { updateStatus("USB转发已就绪：在安卓应用点击USB直连，地址127.0.0.1、端口\(localPort)，使用本页校验码及配对码") }
+                } catch {DispatchQueue.main.async { updateStatus("USB配置失败："+error.localizedDescription) }}
             }
         }
     }

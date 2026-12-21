@@ -28,7 +28,7 @@ final class LectureTests:XCTestCase {
             mux.queue.sync{mux.appendImage(image,hostTime:time);mux.appendAudio(env,name:"环境人声");mux.appendAudio(own,name:"个人口述")}
             try await Task.sleep(for:.milliseconds(35))
         }
-        try await withCheckedThrowingContinuation{(continuation:CheckedContinuation<Void,Error>) in mux.queue.async{mux.finish{continuation.resume(with:$0)}}}
+        try await withCheckedThrowingContinuation{(continuation:CheckedContinuation<Void,Error>) in mux.queue.sync{mux.finish{continuation.resume(with:$0)}}}
         let asset=AVURLAsset(url:url);let video=try await asset.loadTracks(withMediaType:.video),tracks=try await asset.loadTracks(withMediaType:.audio)
         XCTAssertEqual(video.count,1);XCTAssertEqual(tracks.count,2)
         let vr=try await video[0].load(.timeRange)
