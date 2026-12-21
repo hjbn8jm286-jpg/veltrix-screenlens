@@ -4,6 +4,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from Platform.vlens_control import (APPLICATION_ID, SCHEMA_VERSION, BudgetExceeded,
@@ -180,7 +181,7 @@ class ControlStoreTests(unittest.TestCase):
 
     def test_existing_unmarked_database_rejected_without_modification(self):
         foreign_path = Path(self.directory.name) / "existing-meeting.sqlite3"
-        with sqlite3.connect(foreign_path) as foreign:
+        with closing(sqlite3.connect(foreign_path)) as foreign, foreign:
             foreign.execute("CREATE TABLE rooms(id TEXT PRIMARY KEY, original_data TEXT)")
             foreign.execute("INSERT INTO rooms VALUES('room','must remain unchanged')")
         before = foreign_path.read_bytes()
@@ -188,13 +189,13 @@ class ControlStoreTests(unittest.TestCase):
             ControlStore(foreign_path)
         self.assertEqual(foreign_path.read_bytes(), before)
         self.assertFalse(Path(str(foreign_path) + "-wal").exists())
-        with sqlite3.connect(foreign_path) as foreign:
+        with closing(sqlite3.connect(foreign_path)) as foreign, foreign:
             self.assertEqual(foreign.execute("PRAGMA journal_mode").fetchone()[0], "delete")
             self.assertEqual(foreign.execute("SELECT original_data FROM rooms").fetchone()[0], "must remain unchanged")
 
     def test_unknown_schema_version_rejected_without_modification(self):
         future_path = Path(self.directory.name) / "future.sqlite3"
-        with sqlite3.connect(future_path) as future:
+        with closing(sqlite3.connect(future_path)) as future, future:
             future.execute("PRAGMA application_id=" + str(APPLICATION_ID))
             future.execute("PRAGMA user_version=" + str(SCHEMA_VERSION + 1))
             future.execute("CREATE TABLE future_table(value TEXT)")
@@ -222,7 +223,7 @@ class ControlStoreTests(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
             rooms = list(pool.map(initialize, range(8)))
         self.assertEqual(len(set(rooms)), 8)
-        with sqlite3.connect(fresh_path) as check:
+        with closing(sqlite3.connect(fresh_path)) as check, check:
             self.assertEqual(check.execute("SELECT count(*) FROM rooms").fetchone()[0], 8)
             self.assertEqual(check.execute("PRAGMA application_id").fetchone()[0], APPLICATION_ID)
 

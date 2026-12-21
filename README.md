@@ -1,5 +1,20 @@
 # V-Lens · Genesis 0.0.1
 
+## 在 Mac 上独立构建
+
+在仓库根目录运行以下命令。首次运行需要联网，SwiftPM 会下载 LiveKit 的二进制依赖。
+
+```bash
+./setup-medcore.sh
+swift build
+```
+
+已有相邻的 `../MedCore` 工程时会优先使用它。否则，初始化脚本从
+[固定的 MedCore 版本](https://github.com/hjbn8jm286-jpg/medcore/commit/12866302214d76f91249ce8ea6621d0ee63a0199)
+下载 Swift 包清单和源码到 `.deps/MedCore`，重复执行可复用本地副本。
+`./build-app.sh` 会自动执行初始化。运行 `swift test` 需要带 XCTest 的完整 Xcode。
+
+
 正式工程入口：[Genesis运行与验证](Genesis/README.md)。V-Lens属于Veltrix/VOS，原ClassroomLens捕获能力保留为[V-Capture能力目录](VCapture/README.md)。当前macOS宿主实现与VOS原生适配分别标注；实际端到端验收以本次证据为准。
 
 以下为ClassroomLens历史功能说明。

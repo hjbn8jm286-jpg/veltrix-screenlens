@@ -1,11 +1,18 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h}"
+./setup-medcore.sh
 build_dir="${TMPDIR:-/tmp}/screenlens-native-build"
-export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]]; then
+    export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
 swift build --scratch-path "$build_dir" -c "${CONFIGURATION:-release}"
 artifact="$PWD/dist/ClassroomLens.app"
-app="$build_dir/native-stage/ClassroomLens.app"
+# File Provider may add FinderInfo while codesign is working. Even if the
+# build cache is synced, sign in a fresh, local per-user directory.
+stage="$(mktemp -d "$(getconf DARWIN_USER_TEMP_DIR)/screenlens.XXXXXXXX")"
+trap 'rm -rf "$stage"' EXIT
+app="$stage/ClassroomLens.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp -R Resources/Localization/*.lproj "$app/Contents/Resources/"
 cp Assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"

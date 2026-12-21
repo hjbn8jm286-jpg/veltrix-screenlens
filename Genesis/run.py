@@ -19,6 +19,7 @@ import stat
 import subprocess
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 
 from .hub_adapter import HubAdapter
@@ -168,22 +169,22 @@ def initialize(folder, agents):
     if folder.exists():
         raise ValueError("Run directory must be new; use resume for an existing run")
     folder.mkdir(parents=True, mode=0o700)
-    ledger = RoomLedger(folder/"room.sqlite3")
-    room = ledger.create_room("V-Lens Genesis 0.0.1 real development meeting")
-    state = {"version": "vlens/0.0.1", "room": room, "stage": "proposal", "round": 0,
-             "turns": [], "participants": {}, "status": "ready", "repair_count": 0}
-    for role, agent in zip("ABC", agents):
-        workspace = folder/("workspace-"+role)
-        init_repo(workspace)
-        member = ledger.register(room["admin_token"], "agent", "Agent "+role,
-            {"adapter": agent, "model_selection": "existing_adapter_configuration", "role": role},
-            str(workspace), "native-session:"+role)
-        state["participants"][role] = dict(member, adapter=agent, workspace=str(workspace), session="", cwd="")
-    app=ledger.register(room['admin_token'],'application','Genesis Verification Service',
-        {'protocol':'vlens/0.0.1','capability':'unittest.verify'},str(folder/'verification'), 'none')
-    state['verification_app']=app
-    save(folder/"state.json", state)
-    return state
+    with closing(RoomLedger(folder/"room.sqlite3")) as ledger:
+        room = ledger.create_room("V-Lens Genesis 0.0.1 real development meeting")
+        state = {"version": "vlens/0.0.1", "room": room, "stage": "proposal", "round": 0,
+                 "turns": [], "participants": {}, "status": "ready", "repair_count": 0}
+        for role, agent in zip("ABC", agents):
+            workspace = folder/("workspace-"+role)
+            init_repo(workspace)
+            member = ledger.register(room["admin_token"], "agent", "Agent "+role,
+                {"adapter": agent, "model_selection": "existing_adapter_configuration", "role": role},
+                str(workspace), "native-session:"+role)
+            state["participants"][role] = dict(member, adapter=agent, workspace=str(workspace), session="", cwd="")
+        app=ledger.register(room['admin_token'],'application','Genesis Verification Service',
+            {'protocol':'vlens/0.0.1','capability':'unittest.verify'},str(folder/'verification'), 'none')
+        state['verification_app']=app
+        save(folder/"state.json", state)
+        return state
 
 
 def event(ledger, state, role, kind, body, key):
@@ -395,7 +396,12 @@ def verify_application(folder,state,files):
 
 
 def run(folder, state):
-    ledger, adapter = RoomLedger(folder/"room.sqlite3"), HubAdapter()
+    with closing(RoomLedger(folder/"room.sqlite3")) as ledger:
+        return _run_meeting(folder, state, ledger)
+
+
+def _run_meeting(folder, state, ledger):
+    adapter = HubAdapter()
     suffix = '\n最后仅一行 RESULT: 后跟有效JSON对象（限2500字），禁止Markdown围栏。过程真实执行，不要委派给其他Agent。'
     while state["stage"] != "finished":
         if (folder/"STOP").exists():
@@ -523,16 +529,17 @@ def recover_failed(folder,state,reason):
     role=pending['role'];member=state['participants'][role]
     if member['session'] and member['session']!=task['native_session']:raise RuntimeError('Session mismatch')
     member.update(session=task['native_session'],cwd=task['native_cwd'])
-    ledger=RoomLedger(folder/'room.sqlite3');ledger.join(member['token'])
-    ledger.bind_runtime(state['room']['admin_token'],member['id'],task['id'],member['session'],member['cwd'])
-    trace=adapter.trace(task);(folder/(task['id']+'.trace.txt')).write_text(trace['text'])
-    state['turns'].append(dict(adapter.metadata(task),role=role,stage=state['stage'],round=state['round'],
-        parsed=None,recovery_reason=reason,trace={k:v for k,v in trace.items() if k!='text'}))
-    event(ledger,state,role,'status',{'hub_task_id':task['id'],'status':'failed','error_kind':task['error_kind'],
-        'recovery_reason':reason},'failure-'+task['id'])
-    state.pop('pending');state['status']='ready';state['recovery_note']=reason
-    save(folder/'state.json',state)
-    export(folder,state,ledger)
+    with closing(RoomLedger(folder/"room.sqlite3")) as ledger:
+        ledger.join(member['token'])
+        ledger.bind_runtime(state['room']['admin_token'],member['id'],task['id'],member['session'],member['cwd'])
+        trace=adapter.trace(task);(folder/(task['id']+'.trace.txt')).write_text(trace['text'])
+        state['turns'].append(dict(adapter.metadata(task),role=role,stage=state['stage'],round=state['round'],
+            parsed=None,recovery_reason=reason,trace={k:v for k,v in trace.items() if k!='text'}))
+        event(ledger,state,role,'status',{'hub_task_id':task['id'],'status':'failed','error_kind':task['error_kind'],
+            'recovery_reason':reason},'failure-'+task['id'])
+        state.pop('pending');state['status']='ready';state['recovery_note']=reason
+        save(folder/'state.json',state)
+        export(folder,state,ledger)
 
 
 def main():
@@ -553,7 +560,8 @@ def main():
     if args.action=="stop":
         (folder/"STOP").touch()
         if state.get("pending"):HubAdapter().cancel(state["pending"]["task_id"])
-        RoomLedger(folder/"room.sqlite3").stop(state["room"]["admin_token"])
+        with closing(RoomLedger(folder/"room.sqlite3")) as ledger:
+            ledger.stop(state["room"]["admin_token"])
         print("Stop requested");return
     with (folder/"runner.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -571,7 +579,8 @@ def main():
             state["error"] = str(exc)
             if state["status"] not in {"awaiting_approval","queued","running"}:state["status"]="blocked"
             save(folder/"state.json",state)
-            export(folder,state,RoomLedger(folder/"room.sqlite3"))
+            with closing(RoomLedger(folder/"room.sqlite3")) as ledger:
+                export(folder, state, ledger)
             print(str(exc),file=sys.stderr);raise SystemExit(2)
 
 

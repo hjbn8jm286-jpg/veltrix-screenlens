@@ -3,6 +3,7 @@ import concurrent.futures
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from Genesis.protocol import APPLICATION_ID, CapacityExceeded, Conflict, Denied, RoomLedger
@@ -148,7 +149,7 @@ class ProtocolTests(unittest.TestCase):
     def test_foreign_and_future_databases_unchanged(self):
         for name, marked in [("foreign",False),("future",True)]:
             path = Path(self.tmp.name)/(name+".sqlite3")
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 db.execute("CREATE TABLE valuable(data TEXT)")
                 db.execute("INSERT INTO valuable VALUES('keep')")
                 if marked:

@@ -12,3 +12,4 @@ Android/app/build/
 Android/local.properties
 Android/*.jks
 Android/build/
+/.deps/
