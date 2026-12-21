@@ -18,24 +18,21 @@ if [ "${1:-}" = "--lan" ]; then
 fi
 mkdir -p "$root" "$runtime"
 chmod 700 "$root" "$runtime"
-if curl --silent --fail --max-time 2 "http://127.0.0.1:$port/health" >/dev/null; then echo "会议服务已运行 http://127.0.0.1:$port"; exit 0; fi
-python3 configure.py "$root" --port "$port" --signal-port "$signal"
+if curl --silent --fail --max-time 2 "http://127.0.0.1:$port/health" 2>/dev/null | grep -Eq '"service"[[:space:]]*:[[:space:]]*"classroomlens"'; then
+    echo "会议服务已运行 http://127.0.0.1:$port"
+    exit 0
+fi
+source ./prepare.command
+"$python" configure.py "$root" --port "$port" --signal-port "$signal"
 if [ -n "${MEETING_LAN_ADDRESS:-}" ]; then
-    python3 lan_certificate.py "$root" "$name" "$node"
+    "$python" lan_certificate.py "$root" "$name" "$node"
     echo "同一网络的设备入会地址 $MEETING_LAN_ADDRESS"
     echo "手机需要信任此公开证书 $root/ClassroomLens-CA.crt"
 fi
-if [ ! -x "$runtime/venv/bin/python" ]; then python3 -m venv "$runtime/venv"; fi
-"$runtime/venv/bin/python" -m pip --disable-pip-version-check install --only-binary=:all: -q -r requirements.txt
-server=${LIVEKIT_BINARY:-$(command -v livekit-server || true)}
-if [ -z "$server" ]; then
-    server="$runtime/livekit-server"
-    if [ ! -x "$server" ]; then python3 install_sfu.py "$server"; fi
-fi
 export LIVEKIT_URL="http://127.0.0.1:$signal" MEETING_PUBLIC_WS="ws://127.0.0.1:$port" MEETING_DATA="$root" MEETING_PORT="$port"
-export LIVEKIT_API_KEY=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["key"])' "$root/credentials.json")
-export LIVEKIT_API_SECRET=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["secret"])' "$root/credentials.json")
-export MEETING_HOST_KEY=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["host"])' "$root/credentials.json")
+export LIVEKIT_API_KEY=$("$python" -c 'import json,sys;print(json.load(open(sys.argv[1]))["key"])' "$root/credentials.json")
+export LIVEKIT_API_SECRET=$("$python" -c 'import json,sys;print(json.load(open(sys.argv[1]))["secret"])' "$root/credentials.json")
+export MEETING_HOST_KEY=$("$python" -c 'import json,sys;print(json.load(open(sys.argv[1]))["host"])' "$root/credentials.json")
 "$server" --config "$root/livekit.yaml" --node-ip "$node" &
 sfupid=$!
 trap 'kill "$sfupid" 2>/dev/null || true' EXIT

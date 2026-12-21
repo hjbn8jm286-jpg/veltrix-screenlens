@@ -27,6 +27,7 @@ for framework in LiveKitWebRTC RustLiveKitFFI; do
 done
 ditto "$products/LiveKit_LiveKit.bundle" "$app/Contents/Resources/LiveKit_LiveKit.bundle"
 ditto "$products/MedCore_MedCoreCore.bundle" "$app/Contents/Resources/MedCore_MedCoreCore.bundle"
+cp Checks/meeting_integration.py "$app/Contents/Resources/MeetingService/"
 cp MeetingService/{*.py,*.command,requirements.txt,README.md} "$app/Contents/Resources/MeetingService/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

@@ -13,7 +13,8 @@ import av
 import numpy as np
 from livekit import rtc
 
-ROOT=Path(__file__).resolve().parents[1]/"MeetingService"
+HERE = Path(__file__).resolve().parent
+ROOT = HERE if HERE.name == "MeetingService" else HERE.parent / "MeetingService"
 BASE="http://127.0.0.1:17888"
 
 
