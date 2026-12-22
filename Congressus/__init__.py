@@ -4,7 +4,7 @@ Deeply fuses:
 - V-Federation RSFA (`veltrix_genesis.GenesisEngine`)
 - V-ID & V-Agent Passport (`veltrix_identity.agent_passport`)
 - V-Treaty (`veltrix_treaty.mercatus_federation`)
-- VTX MERCATUS Rust binary (`vtx-mercatus`, live_market=0)
+- local bot market Rust binary (`local-budget`, live_market=0)
 - Veltrix Bridge SBA + Codex Network Center 6-VM Orchestrator (`127.0.0.1:17941`)
 - Unified NexusPluginHub + Forge + ApplicationSubjectManager + Honest V-Audit
 """
@@ -33,12 +33,6 @@ FEDERATION_CANDIDATE_ROOTS = (
     Path("/Users/dangzihao/Veltrix-Concordia/veltrix-federation"),
 )
 
-VTX_MERCATUS_BIN_CANDIDATES = (
-    Path("/Users/dangzihao/Veltrix-Mercatus/Veltrix-Native/target/release/vtx-mercatus"),
-    Path("/Users/dangzihao/Veltrix-Congressus/Veltrix-Native/target/release/vtx-mercatus"),
-)
-
-
 def ensure_federation_paths() -> Path:
     """Add verified read-only V-Federation Python packages to sys.path without duplicating repos."""
     for root in FEDERATION_CANDIDATE_ROOTS:
@@ -49,10 +43,3 @@ def ensure_federation_paths() -> Path:
                     sys.path.insert(0, p)
             return root
     raise FileNotFoundError("Could not locate veltrix-federation (RSFA/identity/treaty) packages")
-
-
-def locate_vtx_mercatus_binary() -> Path:
-    for cand in VTX_MERCATUS_BIN_CANDIDATES:
-        if cand.is_file():
-            return cand
-    raise FileNotFoundError("Compiled Rust vtx-mercatus binary not found")

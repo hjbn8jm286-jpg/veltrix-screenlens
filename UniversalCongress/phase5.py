@@ -1,7 +1,7 @@
 """Phase 5 local candidate — COMPOSITIO, SUCCESSIO, GENESIS CONGRESSUS, CERTAMEN.
 
 This is a host-local governance candidate. It does not claim Native V-ID,
-formal Prisma, continuous VTX ledger, or production clearance.
+formal Prisma, or production clearance.
 production_clearance=false · live_market=0 · native_vid=false
 """
 from __future__ import annotations
@@ -63,11 +63,6 @@ def _id(prefix: str) -> str:
 def _sha(payload: Any) -> str:
     raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
-
-
-def _looks_aurum(value: str) -> bool:
-    lowered = value.lower()
-    return any(marker in lowered for marker in AURUM_MARKERS)
 
 
 @dataclass
@@ -143,6 +138,7 @@ class GenesisCase:
     fingerprint: str = ""
     depth: int = 1
     parent_genesis_id: Optional[str] = None
+    isolation: str = ""
 
 
 @dataclass
@@ -195,13 +191,8 @@ class Phase5Engine:
     def _subject_aurum(self, entity_id: str) -> bool:
         principal = self.principals.get(entity_id)
         isolation = str(getattr(principal, "isolation", "") or "") if principal is not None else ""
-        if isolation == AURUM_ISOLATION:
-            return True
-        # Secondary heuristic only. Ordinary-named AURUM subjects must carry isolation=aurum_vita.
-        if _looks_aurum(entity_id):
-            return True
-        display = getattr(principal, "display", "") if principal is not None else ""
-        return _looks_aurum(str(display))
+        # Hard isolation is the persisted classification only. Display names are not used.
+        return isolation == AURUM_ISOLATION
 
     def separation_blockers(self, composite_id: str) -> list[dict[str, Any]]:
         comp = self.composites.get(composite_id)
@@ -304,8 +295,12 @@ class Phase5Engine:
             "native_vid": False,
             "aurum_isolation": {
                 "marker": "principal.isolation == aurum_vita",
-                "name_heuristic": "secondary display/id substring aurum|vita",
-                "ordinary_name_requires_marker": True,
+                "hard_isolation": "classified subjects only",
+                "uncovered": [
+                    "unmarked ordinary-named subjects, because no external AURUM identity service is wired",
+                    "SPECTRUM file subjects and contract ids that are not Persona principals",
+                    "principals persisted before isolation existed, which load as ordinary until classified",
+                ],
             },
         }
 
@@ -675,7 +670,7 @@ class Phase5Engine:
         self._require_thawed(case.congress_id)
         if case.status != "accepted":
             raise CongressError("STATE", "mutual acceptance required")
-        leaked = [k for k in payload if k in FORBIDDEN_SUCCESSION_ITEMS or _looks_aurum(k)]
+        leaked = [k for k in payload if k in FORBIDDEN_SUCCESSION_ITEMS or k in {"aurum_vita", "aurum_vita_key"}]
         if leaked:
             raise CongressError("FORBIDDEN_ITEM", f"handoff payload contains {leaked}")
         if any(k not in case.items for k in payload):
@@ -758,14 +753,18 @@ class Phase5Engine:
         parent_delegation: list[str],
         budget_reserved: int,
         parent_genesis_id: Optional[str] = None,
+        isolation: str = "",
     ) -> dict[str, Any]:
         self._require_thawed(congress_id)
         if kind not in GENESIS_KINDS:
             raise CongressError("KIND", kind)
         if relation not in GENESIS_RELATIONS:
             raise CongressError("RELATION", relation)
+        isolation = (isolation or "").strip()
+        if isolation not in {"", AURUM_ISOLATION}:
+            raise CongressError("ISOLATION", f"unsupported isolation classification {isolation}")
         self._principal(proposer)
-        if self._subject_aurum(proposer) or _looks_aurum(display) or _looks_aurum(kind):
+        if self._subject_aurum(proposer) or isolation == AURUM_ISOLATION:
             raise CongressError("AURUM", "AURUM VITA isolation: genesis refused")
         if "admin" in parent_delegation or "*" in parent_delegation:
             raise CongressError("ESCALATION", "genesis cannot request admin/wildcard parent powers")
@@ -799,6 +798,7 @@ class Phase5Engine:
             fingerprint=fp,
             depth=depth,
             parent_genesis_id=parent_genesis_id,
+            isolation=isolation,
         )
         self.geneses[case.case_id] = case
         self._log("genesis_propose", case_id=case.case_id, kind=kind, relation=relation)
@@ -877,7 +877,7 @@ class Phase5Engine:
     ) -> dict[str, Any]:
         self._require_thawed(congress_id)
         self._principal(publisher)
-        if self._subject_aurum(publisher) or _looks_aurum(domain_id) or _looks_aurum(requirement):
+        if self._subject_aurum(publisher):
             raise CongressError("AURUM", "AURUM VITA isolation: competition refused")
         comp = Competition(
             competition_id=_id("crt"),

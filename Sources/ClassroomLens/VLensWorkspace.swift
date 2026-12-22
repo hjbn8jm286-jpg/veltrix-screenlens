@@ -103,6 +103,7 @@ struct VLensWorkspace: View {
             if !engine.lastError.isEmpty {
                 Text(engine.lastError)
                     .foregroundStyle(.red)
+                    .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
@@ -186,7 +187,6 @@ struct CongressOverviewPane: View {
                     VStack(alignment: .leading, spacing: 10) {
                         probeLine("MeetingService", CongressJSON.bool(CongressJSON.dict(probes["meeting_service"])["ok"]) ? "ok" : "unavailable")
                         probeLine("Formal Prisma", CongressJSON.string(CongressJSON.dict(probes["formal_prisma"])["status"]))
-                        probeLine("VTX", CongressJSON.string(CongressJSON.dict(probes["vtx"])["status"]))
                         probeLine("VHub", CongressJSON.string(CongressJSON.dict(probes["vhub"])["status"]))
                         probeLine("Bridge", CongressJSON.string(CongressJSON.dict(probes["bridge"])["cross_system_execution"]))
                         Divider()
@@ -419,7 +419,7 @@ struct CongressSubjectsPane: View {
                     Spacer()
                     Button(L("注册主体"), action: onRegister)
                 }
-                Text(L("身份与权限分开。字符串不能冒充 V-ID。")).font(.caption).foregroundStyle(.secondary)
+                Text(L("身份与权限分开。字符串不能冒充 V-ID。未标记 isolation=aurum_vita 的普通主体不会被硬隔离。")).font(.caption).foregroundStyle(.secondary)
                 if principals.isEmpty {
                     VLensEmptyState(title: L("还没有主体"), detail: L("注册后才会出现在此列表。"), actionTitle: L("注册主体"), action: onRegister)
                 } else {

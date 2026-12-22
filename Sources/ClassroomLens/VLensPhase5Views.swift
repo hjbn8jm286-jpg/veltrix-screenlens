@@ -31,7 +31,7 @@ struct VLensCompositioPane: View {
     }
 
     var body: some View {
-        HSplitView {
+        VLensPhase5Split {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("COMPOSITIO").font(.title3.weight(.semibold))
@@ -57,7 +57,7 @@ struct VLensCompositioPane: View {
             }
             .padding(16)
             .frame(minWidth: 280)
-
+        } right: {
             inspector
                 .padding(16)
         }
@@ -297,7 +297,7 @@ struct VLensSuccessioPane: View {
     }
 
     var body: some View {
-        HSplitView {
+        VLensPhase5Split {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("SUCCESSIO").font(.title3.weight(.semibold))
@@ -320,9 +320,12 @@ struct VLensSuccessioPane: View {
             }
             .padding(16)
             .frame(minWidth: 280)
+        } right: {
             if let row = cases.first(where: { CongressJSON.string($0["case_id"]) == selected }) {
                 successionInspector(row)
                     .frame(minWidth: 420)
+            } else {
+                Text(L("选择一个继承案")).foregroundStyle(.secondary).padding(16)
             }
         }
         .sheet(isPresented: $show) { proposeSheet }
@@ -490,6 +493,7 @@ struct VLensGenesisPane: View {
     @State private var kind = "agent"
     @State private var relation = "delegated"
     @State private var budgetReserved = ""
+    @State private var isolation = ""
     @State private var selected = ""
     @State private var constitutionAllows = false
     @State private var availableBudget = ""
@@ -501,7 +505,7 @@ struct VLensGenesisPane: View {
     }
 
     var body: some View {
-        HSplitView {
+        VLensPhase5Split {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("GENESIS").font(.title3.weight(.semibold))
@@ -525,9 +529,12 @@ struct VLensGenesisPane: View {
             }
             .padding(16)
             .frame(minWidth: 280)
+        } right: {
             if let row = cases.first(where: { CongressJSON.string($0["case_id"]) == selected }) {
                 genesisInspector(row)
                     .frame(minWidth: 420)
+            } else {
+                Text(L("选择一个创生案")).foregroundStyle(.secondary).padding(16)
             }
         }
         .sheet(isPresented: $show) { proposeSheet }
@@ -610,6 +617,10 @@ struct VLensGenesisPane: View {
                 ForEach(["delegated", "co_created", "authorized_independent"], id: \.self) { Text($0).tag($0) }
             }
             TextField(L("预留预算"), text: $budgetReserved)
+            Picker(L("隔离分类"), selection: $isolation) {
+                Text(L("普通 ordinary")).tag("")
+                Text("aurum_vita").tag("aurum_vita")
+            }
             Text(L("新主体不会继承父主体的成员资格、密钥、记忆、权限、余额或信用。"))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
@@ -622,6 +633,7 @@ struct VLensGenesisPane: View {
                         "relation": relation,
                         "parent_delegation": ["participate"],
                         "budget_reserved": Int(budgetReserved) ?? 0,
+                        "isolation": isolation,
                     ])
                     show = false
                 }
@@ -669,7 +681,7 @@ struct VLensCertamenPane: View {
     }
 
     var body: some View {
-        HSplitView {
+        VLensPhase5Split {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("CERTAMEN").font(.title3.weight(.semibold))
@@ -693,12 +705,20 @@ struct VLensCertamenPane: View {
             }
             .padding(16)
             .frame(minWidth: 280)
+        } right: {
             if let row = competitions.first(where: { CongressJSON.string($0["competition_id"]) == selected }) {
                 certamenInspector(row)
                     .frame(minWidth: 420)
+            } else {
+                Text(L("选择一个竞争域")).foregroundStyle(.secondary).padding(16)
             }
         }
         .sheet(isPresented: $show) { publishSheet }
+        .onChange(of: selected) { _, _ in
+            acceptIDs.removeAll()
+            selectedProposal = ""
+            fuse = false
+        }
     }
 
     private func certamenInspector(_ row: [String: Any]) -> some View {

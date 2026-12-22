@@ -1,6 +1,6 @@
 """V-Lens Forge Unified SDK (vlens-forge-sdk/0.0.4) — Section 8.
 
-Allows any VOS or host application (V-Lens, V-Mail, MedCore, VTX, third-party apps)
+Allows any VOS or host application (V-Lens, V-Mail, MedCore, local-budget, third-party apps)
 to invoke:
 - Agent generation & team creation
 - Native software development execution

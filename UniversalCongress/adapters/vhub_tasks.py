@@ -1,7 +1,7 @@
 """VHub task authority consumer — host journal + optional Hub MCP task refs.
 
 Does NOT invent a second authoritative task system.
-task_authority=vhub · ledger_authority remains vtx when resources involved.
+task_authority=vhub · ledger_authority remains localbudget when resources involved.
 """
 from __future__ import annotations
 

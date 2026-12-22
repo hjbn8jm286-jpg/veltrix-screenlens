@@ -100,6 +100,24 @@ struct VLensAuditTimeline: View {
     }
 }
 
+struct VLensPhase5Split<Left: View, Right: View>: View {
+    let left: Left
+    let right: Right
+    init(@ViewBuilder left: () -> Left, @ViewBuilder right: () -> Right) {
+        self.left = left()
+        self.right = right()
+    }
+    var body: some View {
+        HStack(spacing: 0) {
+            left
+                .frame(minWidth: 280, idealWidth: 300, maxWidth: 340, maxHeight: .infinity, alignment: .topLeading)
+            Divider()
+            right
+                .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+}
+
 func vlensTone(for status: String) -> Color {
     switch status.uppercased() {
     case "BLOCKED", "NOT_STARTED", "FALSE", "NOT_IMPLEMENTED": return .orange

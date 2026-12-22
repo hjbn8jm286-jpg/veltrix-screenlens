@@ -166,7 +166,7 @@ class PersonaCongressHub:
             charter_fp=eng.charter.fingerprint(),
             public_capabilities=["invite", "resolve", "task_ref", "represent_out"],
             representative_scopes_default=["speak", "request", "report"],
-            budget_ref=f"vtx_ref:{cid}:live_market=0",
+            budget_ref=f"budget_ref:{cid}:live_market=0",
             lifecycle=eng.axes.lifecycle.value,
             mailbox=csub.mailbox,
         )

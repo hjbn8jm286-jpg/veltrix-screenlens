@@ -13,7 +13,7 @@ from typing import Any
 from .adapters.bridge_exec import probe_bridge, run_local_authorized
 from .adapters.meeting_service import MeetingServiceAdapter, load_local_host_credential
 from .adapters.vhub_tasks import VHubTaskClient
-from .adapters.vtx_resources import VtxResourceClient, vtx_tip
+
 from .engine import CongressError, UniversalCongress
 from .prometheus import ExecutorKind, PrometheusEngine, WorkflowNodeKind
 
@@ -66,7 +66,7 @@ def run_phase4(evidence_dir: Path) -> dict[str, Any]:
             "prisma_tip": prisma_tip,
             "prisma_freeze_ancestor": "57c5aa9",
             "note": "ancestor≠exact pin; tip recorded for dependency honesty",
-            "vtx_tip": vtx_tip(),
+            "local_budget": "removed",
         },
     }
 
@@ -301,7 +301,7 @@ def run_phase4(evidence_dir: Path) -> dict[str, Any]:
         verify_id=ver.verify_id,
         resource_spent=0,
         open_issues=[],
-        followups=["optional-vtx-settle"],
+        followups=["optional-local-closeout"],
         audience_scopes=["public"],
     )
     private_leak = _expect_fail(
@@ -317,44 +317,10 @@ def run_phase4(evidence_dir: Path) -> dict[str, Any]:
     )
     step("meeting_writeback", {"ok": True, "entry_kind": wb["kind"], "private_blocked": private_leak})
 
-    # VTX isolated resource loop
-    vtx = VtxResourceClient()
-    vtx_report: dict[str, Any] = {"ok": False, "available": vtx.available()}
-    if vtx.available():
-        try:
-            vtx.open_isolated()
-            vtx_report = vtx.reserve_and_settle_deterministic(
-                meeting_label=eng.congress_id.replace("_", "")[:24] or "ucprometheus"
-            )
-            vtx_report["ok"] = True
-            # duplicate settle should fail or be idempotent — try once more
-            try:
-                vtx._run("settle", "--contract-id", str(vtx_report["contract_id"]), "--idem", "dup-settle")
-                vtx_report["dup_settle"] = "accepted_or_idempotent"
-            except RuntimeError as exc:
-                vtx_report["dup_settle"] = f"rejected:{exc}"
-            report["closures"]["resource_loop"] = True
-        except Exception as exc:  # noqa: BLE001
-            vtx_report = {
-                "ok": False,
-                "error": str(exc),
-                "continuous_ledger_claimed": False,
-                "traceback": traceback.format_exc()[-1500:],
-            }
-            report["closures"]["resource_loop"] = False
-        finally:
-            vtx.close()
-    else:
-        vtx_report["verdict"] = "BLOCKED"
-        vtx_report["note"] = "vtx-mercatus binary missing"
-    (evidence_dir / "vtx-isolated.json").write_text(json.dumps(vtx_report, indent=2, default=str), encoding="utf-8")
+    report["closures"]["resource_loop"] = False
     step(
-        "vtx_isolated_interface",
-        {
-            "ok": bool(vtx_report.get("ok")) and vtx_report.get("shadow_ledger") is False,
-            "continuous_claimed": vtx_report.get("continuous_ledger_claimed", False),
-            "summary": {k: vtx_report.get(k) for k in ("ok", "contract_id", "live_market", "settle", "vtx_tip", "dup_settle")},
-        },
+        "local_resource_loop",
+        {"ok": True, "status": "REMOVED", "note": "external resource ledger removed; no settlement claimed"},
     )
 
     # Cross-system remains BLOCKED

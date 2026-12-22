@@ -119,7 +119,7 @@ class TestPhase5(unittest.TestCase):
 
     def test_aurum_blocked_in_compose(self) -> None:
         # fabricate an aurum-looking id that is also a principal
-        aurum = self.ids.register(SubjectKind.AGENT, "aurum-bot")
+        aurum = self.ids.register(SubjectKind.AGENT, "aurum-bot", isolation="aurum_vita")
         with self.assertRaises(CongressError) as ctx:
             self._compose(members=[self.agent_a.entity_id, aurum.entity_id], representative=self.agent_a.entity_id)
         self.assertEqual(ctx.exception.code, "AURUM")
@@ -142,6 +142,41 @@ class TestPhase5(unittest.TestCase):
                 proposer=self.human.entity_id,
             )
         self.assertEqual(ctx.exception.code, "AURUM")
+        with self.assertRaises(CongressError) as ctx:
+            self.engine.propose_genesis(
+                congress_id="cng_live",
+                proposer=marked.entity_id,
+                kind="agent",
+                display="child",
+                relation="delegated",
+                parent_delegation=["task"],
+                budget_reserved=1,
+            )
+        self.assertEqual(ctx.exception.code, "AURUM")
+        with self.assertRaises(CongressError) as ctx:
+            self.engine.publish_competition(
+                domain_id="dom_plain",
+                publisher=marked.entity_id,
+                requirement="need a note",
+                budget_reserved=1,
+            )
+        self.assertEqual(ctx.exception.code, "AURUM")
+
+    def test_unmarked_ordinary_name_is_not_hard_isolated(self) -> None:
+        unmarked = self.ids.register(SubjectKind.AGENT, "ordinary-unmarked")
+        self.assertEqual(unmarked.isolation, "")
+        composed = self._compose(members=[self.agent_a.entity_id, unmarked.entity_id], representative=self.agent_a.entity_id)
+        self.assertIn(unmarked.entity_id, composed["members"])
+        case = self.engine.propose_succession(
+            mode="partial",
+            sources=[unmarked.entity_id],
+            targets=[self.agent_b.entity_id],
+            items=["mission"],
+            proposer=self.human.entity_id,
+        )
+        self.assertEqual(case["status"], "proposed")
+        uncovered = self.engine.snapshot()["aurum_isolation"]["uncovered"]
+        self.assertTrue(any("unmarked ordinary-named" in item for item in uncovered))
 
     def test_succession_happy_path_and_rollback(self) -> None:
         case = self.engine.propose_succession(
@@ -199,7 +234,7 @@ class TestPhase5(unittest.TestCase):
                 congress_id="cng_frozen",
             )
         self.assertEqual(ctx.exception.code, "FROZEN")
-        vita = self.ids.register(SubjectKind.AGENT, "vita-holder")
+        vita = self.ids.register(SubjectKind.AGENT, "vita-holder", isolation="aurum_vita")
         with self.assertRaises(CongressError) as ctx:
             self.engine.propose_succession(
                 mode="partial",
@@ -348,6 +383,7 @@ class TestPhase5(unittest.TestCase):
                 relation="delegated",
                 parent_delegation=["task"],
                 budget_reserved=1,
+                isolation="aurum_vita",
             )
         self.assertEqual(ctx.exception.code, "AURUM")
 

@@ -19,7 +19,7 @@ from .adapters.bridge_exec import probe_bridge
 from .adapters.meeting_service import MeetingServiceAdapter
 from .adapters.prisma_formal import BRIDGE as SPECTRUM_BRIDGE
 from .adapters.prisma_formal import LUMEN, PRISMA_ROOT
-from .adapters.vtx_resources import DEFAULT_BIN as VTX_BIN
+
 from .engine import CongressError
 from .identity import AUTH_CLASS, AUTH_NOT, KIND_STATUS, CapabilityStatus, SubjectKind
 from .persona_congress import PersonaCongressHub
@@ -254,7 +254,6 @@ class NativeCongressHost:
         prisma_root_exists = PRISMA_ROOT.is_dir()
         spectrum_bridge_exists = SPECTRUM_BRIDGE.is_file()
         lumen_exists = LUMEN.is_file()
-        vtx_exists = Path(VTX_BIN).is_file()
         vhub_journal_hint = Path.home() / "Veltrix-Workspace"
         bridge = probe_bridge()
         return {
@@ -271,13 +270,6 @@ class NativeCongressHost:
                 "spectrum_bridge_exists": spectrum_bridge_exists,
                 "lumen_congress_exists": lumen_exists,
                 "note": "Formal Prisma SOVEREIGN is consumed only when the frozen Prisma tree and spectrum-bridge binary exist. PrismaCompat remains the Phase 0–1 snapshot store.",
-            },
-            "vtx": {
-                "status": "available" if vtx_exists else "BLOCKED",
-                "bin": str(VTX_BIN),
-                "bin_exists": vtx_exists,
-                "continuous_ledger": "PARTIAL/BLOCKED",
-                "live_market": 0,
             },
             "vhub": {
                 "status": "journal_local",
@@ -837,6 +829,7 @@ class NativeCongressHost:
                 parent_delegation=list(args.get("parent_delegation") or ["participate"]),
                 budget_reserved=int(args["budget_reserved"]),
                 parent_genesis_id=args.get("parent_genesis_id"),
+                isolation=str(args.get("isolation") or ""),
             )
             self.persist()
             return out
@@ -875,7 +868,13 @@ class NativeCongressHost:
                 elif case.kind == "contract":
                     entity_id = args.get("entity_id") or f"contract_{case.case_id}"
                 else:
-                    rec = self.hub.register_subject(kind_map[case.kind], case.display, scopes=("participate",), budget_units=0)
+                    rec = self.hub.register_subject(
+                        kind_map[case.kind],
+                        case.display,
+                        scopes=("participate",),
+                        budget_units=0,
+                        isolation=case.isolation,
+                    )
                     entity_id = rec["entity_id"]
                 out = self.phase5.register_genesis_identity(case_id, entity_id)
             elif step == "certify":

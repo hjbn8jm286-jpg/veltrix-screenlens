@@ -35,7 +35,7 @@
 - PROMETHEUS：决议 → 契约 → 本地确定性交付 → 独立哈希核验 → 回写
 - Phase 5 本机候选：COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN，含权限并集拒绝、私钥不复制、冻结不可绕过、AURUM 隔离、竞争域隔离
 - Phase 5 界面走真实门禁：COMPOSITIO 由用户选择声明能力、成员委托、owner_grant 与 settle_budget，并展示分离阻断；SUCCESSIO 由用户选择模式与授权条目，rights_ok 必须显式给出；GENESIS 的 constitution_allows 与可用预算必须显式给出；CERTAMEN 的 safety_ok / regression_ok 必须显式给出且可以失败。宿主在缺省这些字段时返回 GATE，不会默认放行。
-- AURUM VITA 隔离以主体分类 `isolation=aurum_vita` 为准。显示名或 ID 含 aurum/vita 仍作为次级启发式拦截。普通显示名的 AURUM 主体必须带该标记才会被硬拦截。
+- AURUM VITA 隔离只认主体分类 `isolation=aurum_vita`。注册时可选择该分类，主体页也可事后标记。未标记的普通显示名主体不会被硬拦截。
 
 ## 诚实边界
 
@@ -45,7 +45,8 @@
 - Phase 5 已作为本机候选启动：`phase5_started=true`，`phase5_status=candidate_local`
 - 媒体多轨 `PARTIAL`
 - Bridge 跨系统 `BLOCKED`
-- Formal Prisma / spectrum-bridge / lumen-congress / vtx-mercatus 按本机探测；缺失则显示 BLOCKED，不伪造投影或账本
+- Formal Prisma / spectrum-bridge / lumen-congress 按本机探测；缺失则显示 BLOCKED，不伪造投影
+- 外部资源账本已从本仓库删除，界面不再显示该项
 - PrismaCompat 仍只用于 Phase 0–1 快照，标记 `PRISMA_COMPAT_ADAPTER_NOT_FORMAL_INTEGRATION`
 - `formal_veritas=false`
 - 原 ClassroomLens / V-Capture 课堂工作区保留在侧栏 **V-Capture**
@@ -58,5 +59,5 @@ P1a 原生协作入口（三类身份接入既有媒体房间事件）仍未按 
 2. 接通真实 V-ID 前继续拒绝把字符串当身份。
 3. Phase 6（多元认知、决策复审、授权共享认知）仍未开始。
 4. 再把 UNIVERSAL CONGRESS 会议与既有 LiveKit 媒体房间做显式关联。
-5. Phase 5 目前是本机候选，不是生产放行，也不是 Native V-ID / Formal Prisma / 连续 VTX 账本。界面已改为用户驱动的门禁流程，但仍不是生产验收。
-6. 若主体没有 `isolation=aurum_vita` 标记，仅靠显示名启发式不能覆盖普通命名的 AURUM/VITA 主体。
+5. Phase 5 目前是本机候选，不是生产放行，也不是 Native V-ID / Formal Prisma。界面已改为用户驱动的门禁流程，但仍不是生产验收。
+6. 未标记 `isolation=aurum_vita` 的普通显示名主体不会被硬拦截。SPECTRUM 文件主体和合同 ID 若不是 Persona 主体，也不在该分类范围内。

@@ -1,7 +1,7 @@
 """V-Lens UNIVERSAL CONGRESS — Phase 0 Fundamentum / Phase 1 Perpetuus.
 
 Independent R&D package. Does not replace MeetingService, Congressus 0.0.6,
-Prisma, Persona, VTX, VHub, or Federation. production_clearance=false,
+Prisma, Persona, local-budget, VHub, or Federation. production_clearance=false,
 live_market=0.
 """
 

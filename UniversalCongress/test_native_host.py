@@ -367,6 +367,23 @@ class TestNativeHost(unittest.TestCase):
         self.assertFalse(failed_gates["ok"], failed_gates)
         self.assertEqual(failed_gates["error"]["code"], "GATE")
 
+        unmarked = self.host.call(
+            "register_subject",
+            kind="agent",
+            display="ordinary-unmarked",
+            isolation="",
+        )
+        self.assertTrue(unmarked["ok"], unmarked)
+        allowed = self.host.call(
+            "phase5_compose",
+            members=[admin["entity_id"], unmarked["result"]["entity_id"]],
+            mission="uncovered ordinary",
+            representative=admin["entity_id"],
+            declared_capabilities=["review"],
+            member_delegations={admin["entity_id"]: ["review"]},
+            budget_reserved=1,
+        )
+        self.assertTrue(allowed["ok"], allowed)
         marked = self.host.call(
             "register_subject",
             kind="agent",

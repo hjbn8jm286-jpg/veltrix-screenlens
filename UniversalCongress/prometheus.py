@@ -1,6 +1,6 @@
 """Phase 4 PROMETHEUS — decision → contract → task → exec → deliver → verify → writeback.
 
-Does not expand meeting organization. Does not replace VHub/VTX/Bridge/VERITAS cores.
+Does not expand meeting organization. Does not replace VHub/local-budget/Bridge/VERITAS cores.
 production_clearance=false · live_market=0 · native_vid=false
 """
 from __future__ import annotations
@@ -144,7 +144,7 @@ class PrometheusEngine:
 
     MAX_GRAPH_DEPTH = 32
     PARTIAL = {
-        "vtx_continuous_ledger": "PARTIAL/BLOCKED — isolated versioned interface OK; continuous single-ledger soak not claimed",
+        "local_budget_closeout": "PARTIAL/BLOCKED — isolated versioned interface OK; continuous single-ledger soak not claimed",
         "bridge_cross_system": "BLOCKED — no verified remote Bridge node this host; local exec must not be labeled cross-system",
         "vmail_4h_stability": "NOT_CLAIMED — Epistula 4h stability not accepted as always-on",
         "media_multi_track": "PARTIAL",
