@@ -1,7 +1,8 @@
 import SwiftUI
 
-enum VLensPane: String, CaseIterable, Identifiable {
-    case overview, congress, subjects, spectrum, prometheus, capture
+enum VLensPane: String, CaseIterable, Identifiable, Hashable {
+    case overview, congress, subjects, spectrum, prometheus
+    case compositio, successio, genesis, certamen, capture
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -10,6 +11,10 @@ enum VLensPane: String, CaseIterable, Identifiable {
         case .subjects: return "主体"
         case .spectrum: return "SPECTRUM"
         case .prometheus: return "PROMETHEUS"
+        case .compositio: return "COMPOSITIO 组合"
+        case .successio: return "SUCCESSIO 继承"
+        case .genesis: return "GENESIS 创生"
+        case .certamen: return "CERTAMEN 竞争"
         case .capture: return "V-Capture"
         }
     }
@@ -20,6 +25,10 @@ enum VLensPane: String, CaseIterable, Identifiable {
         case .subjects: return "person.crop.rectangle.stack"
         case .spectrum: return "circle.hexagongrid"
         case .prometheus: return "shippingbox"
+        case .compositio: return "square.stack.3d.up"
+        case .successio: return "arrow.triangle.branch"
+        case .genesis: return "sparkles"
+        case .certamen: return "flag.2.crossed"
         case .capture: return "video"
         }
     }
@@ -29,76 +38,106 @@ struct VLensWorkspace: View {
     @StateObject private var engine = CongressEngineClient()
     @State private var pane: VLensPane? = .overview
     @AppStorage("classroom.language") private var appLanguage = "zh-Hans"
+    @State private var showCongressSheet = false
+    @State private var showSubjectSheet = false
+    @State private var showPhase5Sheet = false
 
     var body: some View {
         NavigationSplitView {
-            List(VLensPane.allCases, selection: $pane) { item in
-                Label(L(item.title), systemImage: item.symbol).tag(item)
+            List(selection: $pane) {
+                Section(L("工作台")) {
+                    ForEach([VLensPane.overview, .congress, .subjects]) { item in
+                        Label(L(item.title), systemImage: item.symbol).tag(item)
+                    }
+                }
+                Section(L("治理与视界")) {
+                    ForEach([VLensPane.spectrum, .prometheus]) { item in
+                        Label(L(item.title), systemImage: item.symbol).tag(item)
+                    }
+                }
+                Section(L("第五阶段演进")) {
+                    ForEach([VLensPane.compositio, .successio, .genesis, .certamen]) { item in
+                        Label(L(item.title), systemImage: item.symbol).tag(item)
+                    }
+                }
+                Section(L("采集")) {
+                    Label(L(VLensPane.capture.title), systemImage: VLensPane.capture.symbol).tag(VLensPane.capture)
+                }
             }
-            .navigationSplitViewColumnWidth(min: 168, ideal: 188, max: 220)
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 210, ideal: 236, max: 280)
             .safeAreaInset(edge: .bottom) {
-                VLensFlagBar(engine: engine)
-                    .padding(10)
+                VLensSidebarFooter(engine: engine)
+                    .padding(12)
             }
         } detail: {
-            Group {
-                if pane == .capture {
-                    DualClassroomView()
-                } else {
-                    congressDetail
-                }
+            if pane == .capture {
+                DualClassroomView()
+            } else {
+                congressDetail
             }
         }
         .navigationTitle("V-Lens")
         .onAppear { engine.startIfNeeded() }
         .environment(\.locale, Locale(identifier: appLanguage))
+        .sheet(isPresented: $showCongressSheet) { VLensNewCongressSheet(engine: engine, isPresented: $showCongressSheet) }
+        .sheet(isPresented: $showSubjectSheet) { VLensNewSubjectSheet(engine: engine, isPresented: $showSubjectSheet) }
+        .sheet(isPresented: $showPhase5Sheet) { VLensPhase5LaunchSheet(engine: engine, pane: $pane, isPresented: $showPhase5Sheet) }
     }
 
     @ViewBuilder private var congressDetail: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("V-Lens").font(.title2.weight(.semibold))
-                Text(L("UNIVERSAL CONGRESS 原生工作台")).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("V-Lens").font(.title2.weight(.semibold))
+                    Text(L("UNIVERSAL CONGRESS 原生工作台")).foregroundStyle(.secondary)
+                }
                 Spacer()
+                VLensStatusPill(text: engine.engineReady ? L("引擎已连接") : L("引擎未连接"), tone: engine.engineReady ? .green : .orange)
                 if engine.busy { ProgressView().controlSize(.small) }
                 Button(L("刷新")) { engine.refresh() }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
             Divider()
             if !engine.lastError.isEmpty {
                 Text(engine.lastError)
                     .foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
             }
             if !engine.engineReady && engine.snapshot.isEmpty {
                 ContentUnavailableView(L("引擎未连接"), systemImage: "bolt.slash", description: Text(engine.lastError.isEmpty ? L("正在启动本机 UNIVERSAL CONGRESS 引擎。界面不会填入虚构会议。") : engine.lastError))
             } else {
                 switch pane ?? .overview {
-                case .overview: CongressOverviewPane(engine: engine)
-                case .congress: CongressMeetingPane(engine: engine)
-                case .subjects: CongressSubjectsPane(engine: engine)
+                case .overview:
+                    CongressOverviewPane(engine: engine, onNewCongress: { showCongressSheet = true }, onNewSubject: { showSubjectSheet = true }, onPhase5: { showPhase5Sheet = true })
+                case .congress: CongressMeetingPane(engine: engine, onCreate: { showCongressSheet = true })
+                case .subjects: CongressSubjectsPane(engine: engine, onRegister: { showSubjectSheet = true })
                 case .spectrum: CongressSpectrumPane(engine: engine)
                 case .prometheus: CongressPrometheusPane(engine: engine)
+                case .compositio: VLensCompositioPane(engine: engine)
+                case .successio: VLensSuccessioPane(engine: engine)
+                case .genesis: VLensGenesisPane(engine: engine)
+                case .certamen: VLensCertamenPane(engine: engine)
                 case .capture: EmptyView()
                 }
             }
         }
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
-private struct VLensFlagBar: View {
+private struct VLensSidebarFooter: View {
     @ObservedObject var engine: CongressEngineClient
     var body: some View {
         let flags = CongressJSON.dict(engine.snapshot["flags"])
-        VStack(alignment: .leading, spacing: 4) {
-            Text(engine.engineReady ? L("引擎已连接") : L("引擎未连接")).font(.caption.weight(.semibold))
-            Text("production_clearance=\(CongressJSON.bool(flags["production_clearance"]) ? "true" : "false")")
-            Text("live_market=\(CongressJSON.string(flags["live_market"]).isEmpty ? "0" : CongressJSON.string(flags["live_market"]))")
-            Text("native_vid=\(CongressJSON.bool(flags["native_vid"]) ? "true" : "false")")
-            Text("Phase 5 \(L("未开始"))")
+        VStack(alignment: .leading, spacing: 6) {
+            VLensStatusPill(text: engine.engineReady ? L("本机引擎") : L("未连接"), tone: engine.engineReady ? .green : .orange)
+            Text("Phase 5 · \(CongressJSON.string(flags["phase5_status"]).isEmpty ? "candidate_local" : CongressJSON.string(flags["phase5_status"]))")
+            Text("production_clearance=false")
+            Text("live_market=0 · native_vid=false")
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
@@ -108,108 +147,193 @@ private struct VLensFlagBar: View {
 
 struct CongressOverviewPane: View {
     @ObservedObject var engine: CongressEngineClient
+    var onNewCongress: () -> Void
+    var onNewSubject: () -> Void
+    var onPhase5: () -> Void
+    @State private var showProbes = true
+
     var body: some View {
         let snap = engine.snapshot
         let flags = CongressJSON.dict(snap["flags"])
         let probes = CongressJSON.dict(snap["probes"])
-        let pin = CongressJSON.dict(flags["engine_pin"])
+        let phase5 = CongressJSON.dict(snap["phase5"])
+        let congresses = CongressJSON.array(snap["congresses"])
+        let principals = CongressJSON.array(snap["principals"])
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(L("本页只显示引擎快照与探测结果。没有会议时列表为空，不会填演示数据。"))
-                    .foregroundStyle(.secondary)
-                Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 8) {
-                    flagRow("production_clearance", CongressJSON.bool(flags["production_clearance"]) ? "true" : "false")
-                    flagRow("live_market", CongressJSON.string(flags["live_market"]))
-                    flagRow("native_vid", CongressJSON.bool(flags["native_vid"]) ? "true" : "false")
-                    flagRow("auth_class", CongressJSON.string(flags["auth_class"]))
-                    flagRow("media_multi_track", CongressJSON.string(flags["media_multi_track"]))
-                    flagRow("bridge_cross_system", CongressJSON.string(flags["bridge_cross_system"]))
-                    flagRow("phase5_started", CongressJSON.bool(flags["phase5_started"]) ? "true" : "false")
-                    flagRow("engine_commit", CongressJSON.string(pin["commit"]))
-                    flagRow("store", CongressJSON.string(snap["store_root"]))
-                    flagRow("operator", CongressJSON.string(snap["operator_id"]))
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .top, spacing: 12) {
+                    VLensMetricCard(title: L("进行中的会议"), value: "\(congresses.filter { CongressJSON.string($0["lifecycle"]) == "active" }.count)", footnote: L("来自引擎快照，空库为 0"))
+                    VLensMetricCard(title: L("已注册主体"), value: "\(principals.count)", footnote: L("local-ed25519-attest"))
+                    VLensMetricCard(title: L("复合主体"), value: "\(CongressJSON.dict(phase5["composites"]).count)", footnote: L("COMPOSITIO candidate_local"))
+                    VLensMetricCard(title: L("竞争域"), value: "\(CongressJSON.dict(phase5["competitions"]).count)", footnote: L("CERTAMEN candidate_local"))
                 }
-                Divider()
-                Text(L("生态探测")).font(.headline)
-                probeRow("MeetingService", CongressJSON.dict(probes["meeting_service"]))
-                probeRow("Formal Prisma", CongressJSON.dict(probes["formal_prisma"]))
-                probeRow("VTX", CongressJSON.dict(probes["vtx"]))
-                probeRow("VHub", CongressJSON.dict(probes["vhub"]))
-                let bridge = CongressJSON.dict(probes["bridge"])
-                labeled("Bridge cross_system_execution", CongressJSON.string(bridge["cross_system_execution"]))
-                labeled("Bridge simulated_remote", CongressJSON.bool(bridge["simulated_remote"]) ? "true" : "false")
-                Divider()
-                Text(L("未实现 / 未宣称")).font(.headline)
-                ForEach(Array(CongressJSON.array(snap["unimplemented"]).enumerated()), id: \.offset) { _, row in
-                    labeled(CongressJSON.string(row["id"]), "\(CongressJSON.string(row["status"]))  \(CongressJSON.string(row["detail"]))")
+                HStack(spacing: 8) {
+                    Button(L("新建会议"), action: onNewCongress).buttonStyle(.borderedProminent)
+                    Button(L("注册主体"), action: onNewSubject)
+                    Button(L("发起第五阶段提案"), action: onPhase5)
                 }
-                Divider()
-                Text(L("V-Capture 课堂能力仍保留在侧栏，不因本次原生工作台而删除。Bundle ID 仍为 local.classroomlens.app，用户数据仍在 Application Support/ClassroomLens。"))
-                    .foregroundStyle(.secondary)
+                VLensCard(title: L("阶段能力"), subtitle: L("只显示当前引擎与宿主探测结果")) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], alignment: .leading, spacing: 8) {
+                        VLensStatusPill(text: "P0–1 Fundamentum", tone: .green)
+                        VLensStatusPill(text: "P2 Persona", tone: .green)
+                        VLensStatusPill(text: "P3 SPECTRUM", tone: .green)
+                        VLensStatusPill(text: "P4 PROMETHEUS", tone: .green)
+                        VLensStatusPill(text: "P5 \(CongressJSON.string(flags["phase5_status"]))", tone: .blue)
+                        VLensStatusPill(text: "P6 NOT_STARTED", tone: .orange)
+                    }
+                }
+                DisclosureGroup(isExpanded: $showProbes) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        probeLine("MeetingService", CongressJSON.bool(CongressJSON.dict(probes["meeting_service"])["ok"]) ? "ok" : "unavailable")
+                        probeLine("Formal Prisma", CongressJSON.string(CongressJSON.dict(probes["formal_prisma"])["status"]))
+                        probeLine("VTX", CongressJSON.string(CongressJSON.dict(probes["vtx"])["status"]))
+                        probeLine("VHub", CongressJSON.string(CongressJSON.dict(probes["vhub"])["status"]))
+                        probeLine("Bridge", CongressJSON.string(CongressJSON.dict(probes["bridge"])["cross_system_execution"]))
+                        Divider()
+                        probeLine("production_clearance", CongressJSON.bool(flags["production_clearance"]) ? "true" : "false")
+                        probeLine("live_market", CongressJSON.string(flags["live_market"]))
+                        probeLine("native_vid", CongressJSON.bool(flags["native_vid"]) ? "true" : "false")
+                        probeLine("media_multi_track", CongressJSON.string(flags["media_multi_track"]))
+                        probeLine("engine_commit", CongressJSON.string(CongressJSON.dict(flags["engine_pin"])["commit"]))
+                    }
+                    .padding(.top, 8)
+                } label: {
+                    Text(L("生态探测与诚实标志")).font(.headline)
+                }
+                .padding(16)
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                if congresses.isEmpty && principals.isEmpty {
+                    VLensEmptyState(title: L("工作台还是空的"), detail: L("没有会议或主体时不会填入演示数据。先注册一名本机主体，再创建会议。"), actionTitle: L("注册主体"), action: onNewSubject)
+                        .frame(minHeight: 220)
+                }
             }
             .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func flagRow(_ key: String, _ value: String) -> some View {
-        GridRow {
-            Text(key).foregroundStyle(.secondary)
-            Text(value.isEmpty ? "—" : value).textSelection(.enabled)
-        }
-    }
-    private func labeled(_ key: String, _ value: String) -> some View {
-        HStack(alignment: .top) {
-            Text(key).foregroundStyle(.secondary).frame(width: 220, alignment: .leading)
-            Text(value.isEmpty ? "—" : value).textSelection(.enabled)
+    private func probeLine(_ title: String, _ status: String) -> some View {
+        HStack {
+            Text(title).frame(width: 180, alignment: .leading)
+            VLensStatusPill(text: status.isEmpty ? "—" : status, tone: vlensTone(for: status))
             Spacer()
         }
-        .font(.callout)
-    }
-    private func probeRow(_ title: String, _ row: [String: Any]) -> some View {
-        let status = CongressJSON.string(row["status"]).isEmpty ? (CongressJSON.bool(row["ok"]) ? "ok" : "unavailable") : CongressJSON.string(row["status"])
-        return labeled(title, "\(status)  \(CongressJSON.string(row["note"]))")
     }
 }
 
+struct VLensNewCongressSheet: View {
+    @ObservedObject var engine: CongressEngineClient
+    @Binding var isPresented: Bool
+    @State private var mission = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L("新建会议")).font(.title3.weight(.semibold))
+            TextField(L("会议使命"), text: $mission)
+            HStack {
+                Spacer()
+                Button(L("取消")) { isPresented = false }
+                Button(L("创建")) {
+                    engine.call("create_congress", args: ["mission": mission, "template": "single_admin"])
+                    isPresented = false
+                }
+                .disabled(mission.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+    }
+}
+
+struct VLensNewSubjectSheet: View {
+    @ObservedObject var engine: CongressEngineClient
+    @Binding var isPresented: Bool
+    @State private var display = ""
+    @State private var kind = "human"
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L("注册主体")).font(.title3.weight(.semibold))
+            TextField(L("显示名"), text: $display)
+            Picker(L("种类"), selection: $kind) {
+                ForEach(["human", "agent", "application", "plugin", "project"], id: \.self) { Text($0).tag($0) }
+            }
+            Text(L("认证类别是 local-ed25519-attest，不是 Native V-ID。"))
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button(L("取消")) { isPresented = false }
+                Button(L("注册")) {
+                    engine.call("register_subject", args: ["kind": kind, "display": display])
+                    isPresented = false
+                }
+                .disabled(display.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+    }
+}
+
+struct VLensPhase5LaunchSheet: View {
+    @ObservedObject var engine: CongressEngineClient
+    @Binding var pane: VLensPane?
+    @Binding var isPresented: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L("第五阶段提案")).font(.title3.weight(.semibold))
+            Text(L("选择要进入的本地候选能力。不会预填演示记录。"))
+                .foregroundStyle(.secondary)
+            Button("COMPOSITIO") { pane = .compositio; isPresented = false }
+            Button("SUCCESSIO") { pane = .successio; isPresented = false }
+            Button("GENESIS") { pane = .genesis; isPresented = false }
+            Button("CERTAMEN") { pane = .certamen; isPresented = false }
+            HStack { Spacer(); Button(L("关闭")) { isPresented = false } }
+        }
+        .padding(20)
+        .frame(width: 360)
+    }
+}
+
+// Remaining Phase 0–4 panes stay operational; layout is master-detail / cards.
 struct CongressMeetingPane: View {
     @ObservedObject var engine: CongressEngineClient
-    @State private var mission = ""
+    var onCreate: () -> Void
     @State private var topicTitle = ""
     @State private var resolution = ""
-    @State private var wakeNonce = ""
 
     var body: some View {
         let congresses = CongressJSON.array(engine.snapshot["congresses"])
         let selected = congresses.first { CongressJSON.string($0["congress_id"]) == engine.selectedCongressID } ?? congresses.first
         HSplitView {
             VStack(alignment: .leading, spacing: 10) {
-                Text(L("会议")).font(.headline)
+                HStack {
+                    Text(L("会议")).font(.title3.weight(.semibold))
+                    Spacer()
+                    Button(L("新建会议"), action: onCreate)
+                }
                 if congresses.isEmpty {
-                    Text(L("尚无会议。创建后才会出现在此列表。")).foregroundStyle(.secondary)
-                }
-                List(congresses, id: \.congressRowID) { row in
-                    Button {
-                        let cid = CongressJSON.string(row["congress_id"])
-                        engine.selectedCongressID = cid
-                        engine.call("select_congress", args: ["congress_id": cid])
-                    } label: {
-                        VStack(alignment: .leading) {
-                            Text(CongressJSON.string(CongressJSON.dict(row["charter"])["mission"]))
-                            Text("\(CongressJSON.string(row["lifecycle"])) · \(CongressJSON.string(row["freeze"]))")
-                                .font(.caption).foregroundStyle(.secondary)
+                    VLensEmptyState(title: L("还没有会议"), detail: L("创建后才会出现在此列表。"), actionTitle: L("新建会议"), action: onCreate)
+                } else {
+                    List(congresses, id: \.congressRowID) { row in
+                        Button {
+                            let cid = CongressJSON.string(row["congress_id"])
+                            engine.selectedCongressID = cid
+                            engine.call("select_congress", args: ["congress_id": cid])
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(CongressJSON.string(CongressJSON.dict(row["charter"])["mission"])).font(.headline)
+                                HStack {
+                                    VLensStatusPill(text: CongressJSON.string(row["lifecycle"]), tone: vlensTone(for: CongressJSON.string(row["lifecycle"])))
+                                    VLensStatusPill(text: CongressJSON.string(row["freeze"]), tone: CongressJSON.string(row["freeze"]) == "frozen" ? .orange : .green)
+                                }
+                            }
                         }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
-                TextField(L("会议使命"), text: $mission)
-                Button(L("创建会议")) {
-                    engine.call("create_congress", args: ["mission": mission, "template": "single_admin"])
-                }
-                .disabled(mission.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            .padding(12)
-            .frame(minWidth: 260)
+            .padding(16)
+            .frame(minWidth: 280)
 
             ScrollView {
                 if let selected {
@@ -225,50 +349,37 @@ struct CongressMeetingPane: View {
         let cid = CongressJSON.string(row["congress_id"])
         let charter = CongressJSON.dict(row["charter"])
         VStack(alignment: .leading, spacing: 12) {
-            Text(CongressJSON.string(charter["mission"])).font(.title3.weight(.semibold))
+            Text(CongressJSON.string(charter["mission"])).font(.title2.weight(.semibold))
             labeled("congress_id", cid)
             labeled("lifecycle", CongressJSON.string(row["lifecycle"]))
             labeled("activity", CongressJSON.string(row["activity"]))
             labeled("freeze", CongressJSON.string(row["freeze"]))
-            labeled("session", CongressJSON.string(row["session"]))
             labeled("charter_fp", CongressJSON.string(charter["fingerprint"]))
-            labeled("template", CongressJSON.string(charter["template"]))
-            labeled("decision_rule", CongressJSON.string(charter["decision_rule"]))
-            labeled("disclosure.aurum_vita", CongressJSON.string(CongressJSON.dict(charter["disclosure_rules"])["aurum_vita"]))
-            Text(L("宪章扩展 delegated / inherited / constrained_autonomy 仍为关闭。")).font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button(L("休眠")) { engine.call("sleep", args: ["congress_id": cid]) }
-                Button(L("唤醒")) { engine.call("wake", args: ["congress_id": cid, "event_nonce": wakeNonce.isEmpty ? UUID().uuidString : wakeNonce]) }
+                Button(L("唤醒")) { engine.call("wake", args: ["congress_id": cid, "event_nonce": UUID().uuidString]) }
                 Button(L("冬眠")) { engine.call("hibernate", args: ["congress_id": cid]) }
                 Button(L("恢复")) { engine.call("restore", args: ["congress_id": cid]) }
                 Button(L("冻结")) { engine.call("freeze", args: ["congress_id": cid]) }
                 Button(L("解冻")) { engine.call("thaw", args: ["congress_id": cid, "governance_approved": true]) }
-                Button(L("打开会话")) { engine.call("open_session", args: ["congress_id": cid]) }
-                Button(L("关闭会话")) { engine.call("close_session", args: ["congress_id": cid]) }
             }
             .controlSize(.small)
-            Divider()
-            Text(L("成员（身份与权限分列）")).font(.headline)
-            ForEach(Array(CongressJSON.array(row["members"]).enumerated()), id: \.offset) { _, member in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(CongressJSON.string(member["display"])) · \(CongressJSON.string(member["kind"]))")
-                    Text("id \(CongressJSON.string(member["entity_id"]))")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text("scopes \(CongressJSON.strings(member["scopes"]).joined(separator: ",")) · revoked=\(CongressJSON.bool(member["revoked"]) ? "true" : "false") · identity_is_permission=false")
-                        .font(.caption)
+            VLensCard(title: L("成员（身份与权限分列）")) {
+                ForEach(Array(CongressJSON.array(row["members"]).enumerated()), id: \.offset) { _, member in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(CongressJSON.string(member["display"])) · \(CongressJSON.string(member["kind"]))")
+                        Text("scopes \(CongressJSON.strings(member["scopes"]).joined(separator: ",")) · identity_is_permission=false")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
-                .padding(.vertical, 4)
             }
-            Divider()
             TextField(L("议题"), text: $topicTitle)
             TextField(L("决议"), text: $resolution)
             Button(L("记录决议")) {
                 engine.call("resolve_topic", args: ["congress_id": cid, "title": topicTitle, "resolution": resolution])
             }
-            ForEach(Array(CongressJSON.dict(row["topics"]).keys.sorted()), id: \.self) { tid in
-                let topic = CongressJSON.dict(CongressJSON.dict(row["topics"])[tid])
-                Text("\(CongressJSON.string(topic["title"])) → \(CongressJSON.string(topic["resolution"]))")
-                    .font(.callout)
+            VLensCard(title: L("审计")) {
+                VLensAuditTimeline(rows: CongressJSON.array(row["evidence_tail"]))
             }
         }
         .padding(16)
@@ -277,7 +388,7 @@ struct CongressMeetingPane: View {
 
     private func labeled(_ key: String, _ value: String) -> some View {
         HStack(alignment: .top) {
-            Text(key).foregroundStyle(.secondary).frame(width: 160, alignment: .leading)
+            Text(key).foregroundStyle(.secondary).frame(width: 120, alignment: .leading)
             Text(value.isEmpty ? "—" : value).textSelection(.enabled)
             Spacer()
         }
@@ -291,103 +402,77 @@ private extension Dictionary where Key == String, Value == Any {
 
 struct CongressSubjectsPane: View {
     @ObservedObject var engine: CongressEngineClient
-    @State private var display = ""
-    @State private var kind = "human"
+    var onRegister: () -> Void
     @State private var representative = ""
-    private let kinds = ["human", "agent", "application", "plugin", "project", "federation_domain"]
 
     var body: some View {
         let principals = CongressJSON.array(engine.snapshot["principals"])
-        let kindStatus = CongressJSON.dict(engine.snapshot["kind_status"])
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(L("主体使用 local-ed25519-attest，不是 Native V-ID。字符串不能冒充认证。")).foregroundStyle(.secondary)
+        HSplitView {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    TextField(L("显示名"), text: $display)
-                    Picker(L("种类"), selection: $kind) {
-                        ForEach(kinds, id: \.self) { Text($0).tag($0) }
-                    }
-                    .frame(width: 180)
-                    Button(L("注册主体")) {
-                        engine.call("register_subject", args: ["kind": kind, "display": display])
-                    }
-                    .disabled(display.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Text(L("主体")).font(.title3.weight(.semibold))
+                    Spacer()
+                    Button(L("注册主体"), action: onRegister)
                 }
-                Text(L("种类状态")).font(.headline)
-                ForEach(kindStatus.keys.sorted(), id: \.self) { key in
-                    Text("\(key): \(CongressJSON.string(kindStatus[key]))").font(.callout)
-                }
-                Divider()
+                Text(L("身份与权限分开。字符串不能冒充 V-ID。")).font(.caption).foregroundStyle(.secondary)
                 if principals.isEmpty {
-                    Text(L("尚无已注册主体。")).foregroundStyle(.secondary)
-                }
-                ForEach(Array(principals.enumerated()), id: \.offset) { _, row in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text("\(CongressJSON.string(row["display"])) · \(CongressJSON.string(row["kind"]))")
+                    VLensEmptyState(title: L("还没有主体"), detail: L("注册后才会出现在此列表。"), actionTitle: L("注册主体"), action: onRegister)
+                } else {
+                    List(principals, id: \.principalRowID) { row in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(CongressJSON.string(row["display"])) · \(CongressJSON.string(row["kind"]))").font(.headline)
                             Text(CongressJSON.string(row["entity_id"])).font(.caption).foregroundStyle(.secondary)
-                            Text("auth=\(CongressJSON.string(row["auth_class"])) native_vid=\(CongressJSON.bool(row["native_vid"]) ? "true" : "false") scopes=\(CongressJSON.strings(row["scopes"]).joined(separator: ","))")
-                                .font(.caption)
-                        }
-                        Spacer()
-                        Button(L("设为操作者")) {
-                            engine.call("set_operator", args: ["entity_id": CongressJSON.string(row["entity_id"])])
-                        }
-                        Button(L("加入当前会议")) {
-                            engine.call("join_congress", args: [
-                                "congress_id": engine.selectedCongressID,
-                                "entity_id": CongressJSON.string(row["entity_id"]),
-                            ])
-                        }
-                        .disabled(engine.selectedCongressID.isEmpty)
-                    }
-                    .padding(.vertical, 4)
-                }
-                Divider()
-                Text(L("代表权")).font(.headline)
-                TextField(L("代表主体 ID"), text: $representative)
-                Button(L("授予代表权")) {
-                    engine.call("grant_representation", args: [
-                        "congress_id": engine.selectedCongressID,
-                        "representative_entity_id": representative,
-                        "scope": ["speak", "request"],
-                        "disclosable": ["public_summary"],
-                    ])
-                }
-                .disabled(engine.selectedCongressID.isEmpty || representative.isEmpty)
-                ForEach(Array(CongressJSON.array(engine.snapshot["representations"]).enumerated()), id: \.offset) { _, grant in
-                    HStack {
-                        Text("\(CongressJSON.string(grant["grant_id"])) → \(CongressJSON.string(grant["representative_entity_id"])) revoked=\(CongressJSON.bool(grant["revoked"]) ? "true" : "false")")
-                            .font(.caption)
-                        Spacer()
-                        Button(L("撤销")) {
-                            engine.call("revoke_representation", args: [
-                                "congress_id": CongressJSON.string(grant["congress_id"]),
-                                "grant_id": CongressJSON.string(grant["grant_id"]),
-                            ])
                         }
                     }
                 }
-                labeledCrossDomain
             }
-            .padding(20)
+            .padding(16)
+            .frame(minWidth: 280)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(principals.enumerated()), id: \.offset) { _, row in
+                        VLensCard(title: CongressJSON.string(row["display"]), subtitle: CongressJSON.string(row["kind"])) {
+                            Text(CongressJSON.string(row["entity_id"])).font(.caption).textSelection(.enabled)
+                            Text("auth=\(CongressJSON.string(row["auth_class"])) native_vid=false")
+                                .font(.caption).foregroundStyle(.secondary)
+                            HStack {
+                                Button(L("设为操作者")) { engine.call("set_operator", args: ["entity_id": CongressJSON.string(row["entity_id"])]) }
+                                Button(L("加入当前会议")) {
+                                    engine.call("join_congress", args: ["congress_id": engine.selectedCongressID, "entity_id": CongressJSON.string(row["entity_id"])])
+                                }
+                                .disabled(engine.selectedCongressID.isEmpty)
+                            }
+                        }
+                    }
+                    VLensCard(title: L("代表权")) {
+                        TextField(L("代表主体 ID"), text: $representative)
+                        Button(L("授予代表权")) {
+                            engine.call("grant_representation", args: [
+                                "congress_id": engine.selectedCongressID,
+                                "representative_entity_id": representative,
+                                "scope": ["speak", "request"],
+                                "disclosable": ["public_summary"],
+                            ])
+                        }
+                        .disabled(engine.selectedCongressID.isEmpty || representative.isEmpty)
+                    }
+                }
+                .padding(16)
+            }
         }
     }
+}
 
-    private var labeledCrossDomain: some View {
-        let cross = CongressJSON.dict(engine.snapshot["cross_domain"])
-        return Text("cross_domain \(CongressJSON.string(cross["status"])): \(CongressJSON.string(cross["reason"]))")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-    }
+private extension Dictionary where Key == String, Value == Any {
+    var principalRowID: String { CongressJSON.string(self["entity_id"]) }
 }
 
 struct CongressSpectrumPane: View {
     @ObservedObject var engine: CongressEngineClient
-    @State private var fileID = "file_local"
-    @State private var container = "local://notes"
+    @State private var fileID = ""
+    @State private var container = ""
     @State private var grantSubject = ""
-    @State private var partition = "private"
     @State private var plaintext = ""
     @State private var audience = ""
     @State private var authorized = ""
@@ -399,13 +484,11 @@ struct CongressSpectrumPane: View {
         let spectrum = CongressJSON.dict(engine.snapshot["spectrum"])
         let files = CongressJSON.dict(spectrum["files"])
         let probes = CongressJSON.dict(CongressJSON.dict(engine.snapshot["probes"])["formal_prisma"])
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(L("SPECTRUM 视图来自引擎按主体打开信封的结果。未授权主体不能读到明文。")).foregroundStyle(.secondary)
-                Text("formal_prisma=\(CongressJSON.string(probes["status"]))  media_multi_track=PARTIAL")
-                    .font(.caption)
-                Text(CongressJSON.string(probes["note"])).font(.caption).foregroundStyle(.secondary)
-                HStack {
+        HSplitView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("SPECTRUM").font(.title3.weight(.semibold))
+                    VLensStatusPill(text: "formal_prisma \(CongressJSON.string(probes["status"]))", tone: vlensTone(for: CongressJSON.string(probes["status"])))
                     TextField("file entity_id", text: $fileID)
                     TextField("container_ref", text: $container)
                     Button(L("登记文件主体")) {
@@ -415,72 +498,59 @@ struct CongressSpectrumPane: View {
                             "owner_entity_id": CongressJSON.string(engine.snapshot["operator_id"]),
                         ])
                     }
-                    Button(L("唤醒文件主体")) {
-                        engine.call("spectrum_wake_file", args: ["entity_id": fileID])
+                    .disabled(fileID.isEmpty || container.isEmpty)
+                    if files.isEmpty {
+                        Text(L("还没有文件主体。")).foregroundStyle(.secondary)
+                    }
+                    ForEach(files.keys.sorted(), id: \.self) { key in
+                        let rec = CongressJSON.dict(files[key])
+                        Text("\(key) · \(CongressJSON.string(rec["state"]))").font(.callout)
                     }
                 }
-                ForEach(files.keys.sorted(), id: \.self) { key in
-                    let rec = CongressJSON.dict(files[key])
-                    Text("\(key) state=\(CongressJSON.string(rec["state"])) container=\(CongressJSON.string(rec["container_ref"]))")
-                        .font(.callout)
-                }
-                Divider()
-                HStack {
-                    TextField(L("主体 ID"), text: $grantSubject)
-                    TextField("partition", text: $partition)
-                    Button(L("授予 READ")) {
-                        engine.call("spectrum_set_grant", args: ["subject": grantSubject, "partition": partition, "rights": "READ"])
-                    }
-                    Button(L("收回授权")) {
-                        engine.call("spectrum_clear_grant", args: ["subject": grantSubject, "partition": partition])
-                    }
-                }
-                TextField(L("披露正文"), text: $plaintext)
-                TextField(L("audience，逗号分隔"), text: $audience)
-                TextField(L("authorized，逗号分隔"), text: $authorized)
-                Button(L("选择性披露")) {
-                    engine.call("spectrum_disclose", args: [
-                        "plaintext": plaintext,
-                        "audience_rule": "subjects",
-                        "audience": split(audience),
-                        "authorized": split(authorized),
-                    ]) { result in
-                        if case .success(let reply) = result, let payload = reply["result"] as? [String: Any] {
-                            lastEnvelope = CongressJSON.string(payload["envelope_id"])
-                        }
-                    }
-                }
-                HStack {
-                    TextField(L("打开信封的主体"), text: $openSubject)
-                    Button(L("按主体打开")) {
-                        engine.call("spectrum_open", args: ["envelope_id": lastEnvelope, "subject": openSubject]) { result in
-                            switch result {
-                            case .success(let reply):
-                                if reply["ok"] as? Bool == true, let payload = reply["result"] as? [String: Any] {
-                                    opened = CongressJSON.string(payload["plaintext"])
-                                } else {
-                                    opened = CongressEngineClient.errorText(reply)
+                .padding(16)
+            }
+            .frame(minWidth: 280)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    VLensCard(title: L("授权与披露")) {
+                        TextField(L("主体 ID"), text: $grantSubject)
+                        Button(L("授予 READ")) { engine.call("spectrum_set_grant", args: ["subject": grantSubject, "partition": "private", "rights": "READ"]) }
+                        TextField(L("披露正文"), text: $plaintext)
+                        TextField(L("audience"), text: $audience)
+                        TextField(L("authorized"), text: $authorized)
+                        Button(L("选择性披露")) {
+                            engine.call("spectrum_disclose", args: [
+                                "plaintext": plaintext,
+                                "audience_rule": "subjects",
+                                "audience": split(audience),
+                                "authorized": split(authorized),
+                            ]) { result in
+                                if case .success(let reply) = result, let payload = reply["result"] as? [String: Any] {
+                                    lastEnvelope = CongressJSON.string(payload["envelope_id"])
                                 }
-                            case .failure(let error):
-                                opened = error.localizedDescription
                             }
                         }
+                        TextField(L("打开信封的主体"), text: $openSubject)
+                        Button(L("按主体打开")) {
+                            engine.call("spectrum_open", args: ["envelope_id": lastEnvelope, "subject": openSubject]) { result in
+                                switch result {
+                                case .success(let reply):
+                                    if reply["ok"] as? Bool == true, let payload = reply["result"] as? [String: Any] {
+                                        opened = CongressJSON.string(payload["plaintext"])
+                                    } else {
+                                        opened = CongressEngineClient.errorText(reply)
+                                    }
+                                case .failure(let error):
+                                    opened = error.localizedDescription
+                                }
+                            }
+                        }
+                        if !opened.isEmpty { Text(opened).textSelection(.enabled) }
                     }
-                    .disabled(lastEnvelope.isEmpty || openSubject.isEmpty)
                 }
-                if !opened.isEmpty {
-                    Text(opened).textSelection(.enabled).padding(8).background(Color(nsColor: .textBackgroundColor))
-                }
-                ForEach(Array(CongressJSON.array(spectrum["envelopes"]).enumerated()), id: \.offset) { _, env in
-                    Text("\(CongressJSON.string(env["envelope_id"])) recipients=\(CongressJSON.strings(env["recipients"]).joined(separator: ",")) denied=\(CongressJSON.strings(env["denied"]).joined(separator: ",")) plaintext_in_snapshot=false")
-                        .font(.caption)
-                }
-                let partial = CongressJSON.dict(spectrum["partial"])
-                ForEach(partial.keys.sorted(), id: \.self) { key in
-                    Text("\(key): \(CongressJSON.string(partial[key]))").font(.caption).foregroundStyle(.secondary)
-                }
+                .padding(16)
             }
-            .padding(20)
         }
     }
 
@@ -502,29 +572,26 @@ struct CongressPrometheusPane: View {
     var body: some View {
         let selected = CongressJSON.array(engine.snapshot["congresses"]).first { CongressJSON.string($0["congress_id"]) == engine.selectedCongressID }
         let promo = CongressJSON.dict(selected?["prometheus"])
-        let probes = CongressJSON.dict(engine.snapshot["probes"])
-        ScrollView {
+        HSplitView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(L("PROMETHEUS 显示本机引擎里的决议、契约、交付与核验。跨系统 Bridge 保持 BLOCKED，本地执行不会被标成跨系统。")).foregroundStyle(.secondary)
-                Text("VTX=\(CongressJSON.string(CongressJSON.dict(probes["vtx"])["status"]))  Bridge=\(CongressJSON.string(CongressJSON.dict(probes["bridge"])["cross_system_execution"]))  formal_veritas=false")
-                    .font(.caption)
+                Text("PROMETHEUS").font(.title3.weight(.semibold))
+                Text(L("本地执行不会被标成跨系统。")).font(.caption).foregroundStyle(.secondary)
                 if engine.selectedCongressID.isEmpty {
-                    Text(L("先在会议页选择一场会议。")).foregroundStyle(.secondary)
-                }
-                TextField(L("决议目标"), text: $goal)
-                Button(L("提出决议")) {
-                    engine.call("prometheus_propose", args: ["congress_id": engine.selectedCongressID, "goal": goal, "budget_cap": 0]) { result in
-                        if case .success(let reply) = result, let payload = reply["result"] as? [String: Any] {
-                            lastDecision = CongressJSON.string(payload["decision_id"])
+                    VLensEmptyState(title: L("先选择会议"), detail: L("PROMETHEUS 记录挂在当前会议上。"), actionTitle: L("刷新")) { engine.refresh() }
+                } else {
+                    TextField(L("决议目标"), text: $goal)
+                    Button(L("提出决议")) {
+                        engine.call("prometheus_propose", args: ["congress_id": engine.selectedCongressID, "goal": goal, "budget_cap": 0]) { result in
+                            if case .success(let reply) = result, let payload = reply["result"] as? [String: Any] {
+                                lastDecision = CongressJSON.string(payload["decision_id"])
+                            }
                         }
                     }
-                }
-                .disabled(engine.selectedCongressID.isEmpty || goal.isEmpty)
-                HStack {
+                    .disabled(goal.isEmpty)
                     Button(L("批准决议")) { engine.call("prometheus_approve", args: ["congress_id": engine.selectedCongressID, "decision_id": lastDecision]) }
                         .disabled(lastDecision.isEmpty)
                     TextField(L("执行者 ID"), text: $executor)
-                    Button(L("起草契约")) {
+                    Button(L("起草并执行本地交付")) {
                         engine.call("prometheus_draft_contract", args: [
                             "congress_id": engine.selectedCongressID,
                             "decision_id": lastDecision,
@@ -534,28 +601,23 @@ struct CongressPrometheusPane: View {
                         ]) { result in
                             if case .success(let reply) = result, let payload = reply["result"] as? [String: Any] {
                                 lastContract = CongressJSON.string(payload["contract_id"])
+                                engine.call("prometheus_approve_contract", args: ["congress_id": engine.selectedCongressID, "contract_id": lastContract]) { _ in
+                                    engine.call("prometheus_execute", args: [
+                                        "congress_id": engine.selectedCongressID,
+                                        "contract_id": lastContract,
+                                        "actor": executor.isEmpty ? CongressJSON.string(engine.snapshot["operator_id"]) : executor,
+                                    ]) { exec in
+                                        if case .success(let er) = exec, let payload = er["result"] as? [String: Any] {
+                                            lastArtifact = CongressJSON.string(payload["artifact_id"])
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                     .disabled(lastDecision.isEmpty)
-                }
-                HStack {
-                    Button(L("批准契约")) { engine.call("prometheus_approve_contract", args: ["congress_id": engine.selectedCongressID, "contract_id": lastContract]) }
-                        .disabled(lastContract.isEmpty)
-                    Button(L("本地确定性执行")) {
-                        engine.call("prometheus_execute", args: [
-                            "congress_id": engine.selectedCongressID,
-                            "contract_id": lastContract,
-                            "actor": executor.isEmpty ? CongressJSON.string(engine.snapshot["operator_id"]) : executor,
-                        ]) { result in
-                            if case .success(let reply) = result, let payload = reply["result"] as? [String: Any] {
-                                lastArtifact = CongressJSON.string(payload["artifact_id"])
-                            }
-                        }
-                    }
-                    .disabled(lastContract.isEmpty)
                     TextField(L("核验者 ID"), text: $verifier)
-                    Button(L("独立核验")) {
+                    Button(L("独立核验并回写")) {
                         engine.call("prometheus_verify", args: [
                             "congress_id": engine.selectedCongressID,
                             "verifier": verifier,
@@ -563,55 +625,39 @@ struct CongressPrometheusPane: View {
                         ]) { result in
                             if case .success(let reply) = result, let payload = reply["result"] as? [String: Any] {
                                 lastVerify = CongressJSON.string(payload["verify_id"])
+                                engine.call("prometheus_writeback", args: [
+                                    "congress_id": engine.selectedCongressID,
+                                    "decision_id": lastDecision,
+                                    "artifact_id": lastArtifact,
+                                    "verify_id": lastVerify,
+                                ])
                             }
                         }
                     }
                     .disabled(lastArtifact.isEmpty || verifier.isEmpty)
-                    Button(L("回写会议")) {
-                        engine.call("prometheus_writeback", args: [
-                            "congress_id": engine.selectedCongressID,
-                            "decision_id": lastDecision,
-                            "artifact_id": lastArtifact,
-                            "verify_id": lastVerify,
-                        ])
-                    }
-                    .disabled(lastVerify.isEmpty)
                 }
-                labeled("decision", lastDecision)
-                labeled("contract", lastContract)
-                labeled("artifact", lastArtifact)
-                labeled("verify", lastVerify)
-                Divider()
-                section("decisions", CongressJSON.dict(promo["decisions"]))
-                section("contracts", CongressJSON.dict(promo["contracts"]))
-                section("artifacts", CongressJSON.dict(promo["artifacts"]))
-                section("verifications", CongressJSON.dict(promo["verifications"]))
-                let partial = CongressJSON.dict(promo["partial"])
-                ForEach(partial.keys.sorted(), id: \.self) { key in
-                    Text("\(key): \(CongressJSON.string(partial[key]))").font(.caption).foregroundStyle(.secondary)
-                }
+                Spacer()
             }
-            .padding(20)
-        }
-    }
+            .padding(16)
+            .frame(minWidth: 320)
 
-    private func labeled(_ key: String, _ value: String) -> some View {
-        HStack {
-            Text(key).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-            Text(value.isEmpty ? "—" : value).textSelection(.enabled)
-            Spacer()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    section("decisions", CongressJSON.dict(promo["decisions"]))
+                    section("contracts", CongressJSON.dict(promo["contracts"]))
+                    section("artifacts", CongressJSON.dict(promo["artifacts"]))
+                    section("verifications", CongressJSON.dict(promo["verifications"]))
+                }
+                .padding(16)
+            }
         }
-        .font(.caption)
     }
 
     private func section(_ title: String, _ rows: [String: Any]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.headline)
+        VLensCard(title: title) {
             if rows.isEmpty { Text(L("无记录")).foregroundStyle(.secondary).font(.caption) }
             ForEach(rows.keys.sorted(), id: \.self) { key in
-                Text("\(key) \(String(describing: rows[key] ?? ""))")
-                    .font(.caption)
-                    .textSelection(.enabled)
+                Text(key).font(.caption).textSelection(.enabled)
             }
         }
     }

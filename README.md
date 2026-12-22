@@ -1,6 +1,6 @@
 # V-Lens · Genesis 0.0.1
 
-当前 macOS 宿主以原生 **V-Lens.app** 启动。侧栏进入 UNIVERSAL CONGRESS 工作台；原课堂 / V-Capture 能力仍保留。Bundle ID 仍为 `local.classroomlens.app`，用户数据仍在 `Application Support/ClassroomLens`。引擎状态标志保持 `production_clearance=false`、`live_market=0`、`native_vid=false`。详见 [docs/vlens/07-native-macos.md](docs/vlens/07-native-macos.md)。
+当前 macOS 宿主以原生 **V-Lens.app** 启动。侧栏进入 UNIVERSAL CONGRESS 工作台；原课堂 / V-Capture 能力仍保留。Bundle ID 仍为 `local.classroomlens.app`，用户数据仍在 `Application Support/ClassroomLens`。引擎状态标志保持 `production_clearance=false`、`live_market=0`、`native_vid=false`。Phase 5 为本机候选 `candidate_local`，不是生产放行。详见 [docs/vlens/07-native-macos.md](docs/vlens/07-native-macos.md)。
 
 ## 在 Mac 上独立构建
 

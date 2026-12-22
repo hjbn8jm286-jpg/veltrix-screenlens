@@ -75,7 +75,8 @@ class TestNativeHost(unittest.TestCase):
         self.assertFalse(flags["production_clearance"])
         self.assertEqual(flags["live_market"], 0)
         self.assertFalse(flags["native_vid"])
-        self.assertFalse(flags["phase5_started"])
+        self.assertTrue(flags["phase5_started"])
+        self.assertEqual(flags["phase5_status"], "candidate_local")
         self.assertEqual(flags["bridge_cross_system"], "BLOCKED")
         self.assertEqual(self.host.ready["protocol"], "vlens-uc-host-1")
 
@@ -184,6 +185,45 @@ class TestNativeHost(unittest.TestCase):
         snap = self.host.call("snapshot")["result"]
         self.assertEqual(snap["probes"]["bridge"]["cross_system_execution"], "BLOCKED")
         self.assertIn(snap["probes"]["formal_prisma"]["status"], {"available", "BLOCKED"})
+
+    def test_phase5_host_compose_and_empty_phase5_store(self) -> None:
+        snap = self.host.call("snapshot")["result"]
+        self.assertEqual(snap["phase5"]["composites"], {})
+        self.assertEqual(snap["phase5"]["phase5_status"], "candidate_local")
+        admin = self.host.call("register_subject", kind="human", display="Admin")["result"]
+        agent = self.host.call("register_subject", kind="agent", display="Peer")["result"]
+        created = self.host.call("create_congress", mission="phase5 host")
+        self.assertTrue(created["ok"], created)
+        composed = self.host.call(
+            "phase5_compose",
+            members=[admin["entity_id"], agent["entity_id"]],
+            kind="task",
+            mission="joint",
+            representative=admin["entity_id"],
+            declared_capabilities=["review"],
+            member_delegations={admin["entity_id"]: ["review"]},
+            budget_reserved=2,
+        )
+        self.assertTrue(composed["ok"], composed)
+        invoked = self.host.call(
+            "phase5_invoke",
+            composite_id=composed["result"]["composite_id"],
+            actor=admin["entity_id"],
+            capability="review",
+            owner_grant=True,
+            cost=1,
+        )
+        self.assertTrue(invoked["ok"], invoked)
+        frozen = self.host.call("freeze", congress_id=created["result"]["congress_id"])
+        self.assertTrue(frozen["ok"], frozen)
+        blocked = self.host.call(
+            "phase5_compose",
+            members=[admin["entity_id"], agent["entity_id"]],
+            mission="should-fail",
+            congress_id=created["result"]["congress_id"],
+        )
+        self.assertFalse(blocked["ok"])
+        self.assertEqual(blocked["error"]["code"], "FROZEN")
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ from .adapters.vtx_resources import DEFAULT_BIN as VTX_BIN
 from .engine import CongressError
 from .identity import AUTH_CLASS, AUTH_NOT, KIND_STATUS, CapabilityStatus, SubjectKind
 from .persona_congress import PersonaCongressHub
+from .phase5 import PHASE5_STATUS, Phase5Engine
 from .prometheus import ExecutorKind, PrometheusEngine
 from .spectrum_congress import RIGHTS, MediaCapability, SpectrumCongress
 
@@ -66,10 +67,24 @@ class NativeCongressHost:
         self.spectrum = SpectrumCongress(self.root / "spectrum")
         self._load_spectrum()
         self.prometheus: dict[str, PrometheusEngine] = {}
+        self.phase5 = Phase5Engine(
+            self.root / "phase5",
+            principals=self.hub.ids.principals,
+            congress_freeze=self._congress_frozen,
+            congress_members=self._congress_member_ids,
+        )
         self.operator_id: Optional[str] = None
         self.selected_congress: Optional[str] = None
         self._load_session()
         self._reload_prometheus()
+
+    def _congress_frozen(self, congress_id: str) -> bool:
+        eng = self.hub.congresses.get(congress_id)
+        return bool(eng and eng.axes.freeze.value == "frozen")
+
+    def _congress_member_ids(self, congress_id: str) -> set[str]:
+        eng = self.hub.congresses.get(congress_id)
+        return set(eng.members) if eng else set()
 
     def _session_path(self) -> Path:
         return self.root / "native_session.json"
@@ -199,6 +214,7 @@ class NativeCongressHost:
         self.spectrum.persist()
         for engine in self.prometheus.values():
             engine.persist()
+        self.phase5.persist()
         self._save_session()
 
     def flags(self) -> dict[str, Any]:
@@ -208,7 +224,8 @@ class NativeCongressHost:
             "native_vid": False,
             "auth_class": AUTH_CLASS,
             "auth_not": AUTH_NOT,
-            "phase5_started": False,
+            "phase5_started": True,
+            "phase5_status": PHASE5_STATUS,
             "media_multi_track": "PARTIAL",
             "bridge_cross_system": "BLOCKED",
             "formal_veritas": False,
@@ -372,10 +389,12 @@ class NativeCongressHost:
                 "rights_bits": RIGHTS,
             },
             "probes": self.probes(),
+            "phase5": self.phase5.snapshot(),
             "unimplemented": [
-                {"id": "phase5", "status": "NOT_STARTED", "detail": "COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN / FACULTAS"},
+                {"id": "phase5", "status": PHASE5_STATUS, "detail": "local candidate: COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN; not production"},
+                {"id": "phase6", "status": "NOT_STARTED", "detail": "COGNITIO PLURALIS / decision review / shared cognition"},
                 {"id": "native_vid", "status": "false", "detail": "local-ed25519-attest only"},
-                {"id": "composite_subject", "status": KIND_STATUS[SubjectKind.COMPOSITE].value},
+                {"id": "composite_subject", "status": "candidate_local", "detail": "Phase 5 COMPOSITIO records; Phase 2 kind register still refuses bare composite"},
                 {"id": "phase2_file_kind", "status": KIND_STATUS[SubjectKind.FILE].value, "detail": "SPECTRUM file subjects are a separate Phase 3 record"},
                 {"id": "media_multi_track", "status": "PARTIAL"},
                 {"id": "bridge_cross_system", "status": "BLOCKED"},
@@ -671,6 +690,183 @@ class NativeCongressHost:
             from .identity import refuse_string_as_vid
 
             return refuse_string_as_vid(args.get("candidate") or "")
+        if op == "phase5_grant_capability":
+            out = self.phase5.grant_capability(
+                args.get("provider") or self._require_operator(),
+                args["consumer"],
+                args["capability"],
+                ttl_s=int(args.get("ttl_s") or 3600),
+                congress_id=args.get("congress_id") or self.selected_congress,
+            )
+            self.persist()
+            return out
+        if op == "phase5_compose":
+            members = list(args.get("members") or [])
+            out = self.phase5.compose(
+                members=members,
+                kind=args.get("kind") or "task",
+                mission=args["mission"],
+                representative=args.get("representative") or (members[0] if members else self._require_operator()),
+                declared_capabilities=list(args.get("declared_capabilities") or ["review"]),
+                member_delegations=dict(args.get("member_delegations") or {m: ["review"] for m in members}),
+                budget_reserved=int(args.get("budget_reserved") or 0),
+                domain_id=args.get("domain_id") or "",
+                parent_composite_id=args.get("parent_composite_id"),
+                congress_id=args.get("congress_id") or self.selected_congress,
+            )
+            self.persist()
+            return out
+        if op == "phase5_invoke":
+            out = self.phase5.invoke_composite(
+                args["composite_id"],
+                args.get("actor") or self._require_operator(),
+                args["capability"],
+                owner_grant=bool(args.get("owner_grant", False)),
+                domain_allows=bool(args.get("domain_allows", True)),
+                runtime_allows=bool(args.get("runtime_allows", True)),
+                congress_id=args.get("congress_id") or self.selected_congress,
+                cost=int(args.get("cost") or 0),
+            )
+            self.persist()
+            return out
+        if op == "phase5_separate":
+            out = self.phase5.separate_composite(
+                args["composite_id"],
+                args.get("actor") or self._require_operator(),
+                settle_budget=bool(args.get("settle_budget", True)),
+                congress_id=args.get("congress_id") or self.selected_congress,
+            )
+            self.persist()
+            return out
+        if op == "phase5_succession_propose":
+            out = self.phase5.propose_succession(
+                mode=args.get("mode") or "partial",
+                sources=list(args.get("sources") or []),
+                targets=list(args.get("targets") or []),
+                items=list(args.get("items") or ["mission"]),
+                proposer=args.get("proposer") or self._require_operator(),
+                congress_id=args.get("congress_id") or self.selected_congress,
+                same_subject_runtime_change=bool(args.get("same_subject_runtime_change", False)),
+            )
+            self.persist()
+            return out
+        if op == "phase5_succession_advance":
+            case_id = args["case_id"]
+            step = args["step"]
+            if step == "provenance":
+                out = self.phase5.verify_succession_provenance(case_id, rights_ok=bool(args.get("rights_ok", True)), conflict=bool(args.get("conflict", False)))
+            elif step == "approve":
+                out = self.phase5.approve_succession(case_id, args.get("actor") or self._require_operator())
+            elif step == "accept":
+                out = self.phase5.accept_succession(case_id, args["actor"])
+            elif step == "isolate":
+                out = self.phase5.isolate_handoff(case_id, dict(args.get("payload") or {}))
+            elif step == "verify":
+                out = self.phase5.verify_handoff(case_id, args["verifier"])
+            elif step == "switch":
+                out = self.phase5.switch_succession(case_id)
+            elif step == "revoke_old":
+                out = self.phase5.revoke_old_succession_grants(case_id)
+            elif step == "rollback":
+                out = self.phase5.rollback_succession(case_id)
+            else:
+                raise CongressError("STEP", step)
+            self.persist()
+            return out
+        if op == "phase5_genesis_propose":
+            out = self.phase5.propose_genesis(
+                congress_id=args.get("congress_id") or self.selected_congress or "",
+                proposer=args.get("proposer") or self._require_operator(),
+                kind=args["kind"],
+                display=args["display"],
+                relation=args.get("relation") or "delegated",
+                parent_delegation=list(args.get("parent_delegation") or ["participate"]),
+                budget_reserved=int(args.get("budget_reserved") or 0),
+                parent_genesis_id=args.get("parent_genesis_id"),
+            )
+            self.persist()
+            return out
+        if op == "phase5_genesis_advance":
+            case_id = args["case_id"]
+            step = args["step"]
+            if step == "approve":
+                out = self.phase5.approve_genesis(case_id, args.get("admin") or self._require_operator(), constitution_allows=bool(args.get("constitution_allows", True)))
+            elif step == "reserve":
+                out = self.phase5.reserve_genesis_budget(case_id, available=int(args.get("available") or 0))
+            elif step == "register":
+                case = self.phase5.geneses[case_id]
+                kind_map = {
+                    "agent": SubjectKind.AGENT,
+                    "project": SubjectKind.PROJECT,
+                    "application": SubjectKind.APPLICATION,
+                    "plugin": SubjectKind.PLUGIN,
+                    "federation_domain": SubjectKind.FEDERATION_DOMAIN,
+                    "congress": SubjectKind.CONGRESS,
+                }
+                if case.kind == "file":
+                    file_id = args.get("entity_id") or f"file_{case.case_id}"
+                    self.spectrum.register_file_subject(
+                        entity_id=file_id,
+                        owner_entity_id=case.proposer,
+                        container_ref=args.get("container_ref") or f"genesis://{case.case_id}",
+                        capabilities=["read_projection"],
+                    )
+                    entity_id = file_id
+                elif case.kind == "contract":
+                    entity_id = args.get("entity_id") or f"contract_{case.case_id}"
+                else:
+                    rec = self.hub.register_subject(kind_map[case.kind], case.display, scopes=("participate",), budget_units=0)
+                    entity_id = rec["entity_id"]
+                out = self.phase5.register_genesis_identity(case_id, entity_id)
+            elif step == "certify":
+                out = self.phase5.certify_genesis_capability(case_id, args["verifier"])
+            else:
+                raise CongressError("STEP", step)
+            self.persist()
+            return out
+        if op == "phase5_certamen_publish":
+            out = self.phase5.publish_competition(
+                domain_id=args.get("domain_id") or "dom_local",
+                publisher=args.get("publisher") or self._require_operator(),
+                requirement=args["requirement"],
+                budget_reserved=int(args.get("budget_reserved") or 0),
+                congress_id=args.get("congress_id") or self.selected_congress,
+            )
+            self.persist()
+            return out
+        if op == "phase5_certamen_submit":
+            from .phase5 import _sha
+
+            body = args["body"]
+            out = self.phase5.submit_proposal(
+                args["competition_id"],
+                submitter=args.get("submitter") or self._require_operator(),
+                body=body,
+                evidence_sha256=args.get("evidence_sha256") or _sha(body),
+                domain_id=args.get("domain_id") or self.phase5.competitions[args["competition_id"]].domain_id,
+                congress_id=args.get("congress_id"),
+                delegated_members=list(args.get("delegated_members") or []) or None,
+                shared_private=bool(args.get("shared_private", False)),
+            )
+            self.persist()
+            return out
+        if op == "phase5_certamen_advance":
+            cid = args["competition_id"]
+            step = args["step"]
+            if step == "gates":
+                out = self.phase5.run_safety_gates(cid, safety_ok=bool(args.get("safety_ok", False)), regression_ok=bool(args.get("regression_ok", False)))
+            elif step == "score":
+                out = self.phase5.score_proposal(cid, args["proposal_id"], float(args.get("score") or 0))
+            elif step == "select":
+                out = self.phase5.select_proposal(cid, args.get("selector") or self._require_operator(), args["proposal_id"])
+            elif step == "review":
+                out = self.phase5.review_proposal(cid, args.get("reviewer") or self._require_operator(), args["proposal_id"], args.get("note") or "")
+            elif step == "accept":
+                out = self.phase5.accept_qualified(cid, args["verifier"], list(args.get("proposal_ids") or []), fuse=bool(args.get("fuse", False)))
+            else:
+                raise CongressError("STEP", step)
+            self.persist()
+            return out
         raise CongressError("UNKNOWN_OP", op)
 
 

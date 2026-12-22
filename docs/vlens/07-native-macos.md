@@ -33,13 +33,14 @@
 - Persona 主体注册、本地 Ed25519 认证、入会、代表权授予/撤销
 - SPECTRUM：文件主体记录、grant、按主体打开信封、未授权拒绝
 - PROMETHEUS：决议 → 契约 → 本地确定性交付 → 独立哈希核验 → 回写
+- Phase 5 本机候选：COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN，含权限并集拒绝、私钥不复制、冻结不可绕过、AURUM 隔离、竞争域隔离
 
 ## 诚实边界
 
 - `production_clearance=false`
 - `live_market=0`
 - `native_vid=false`（仅 `local-ed25519-attest`）
-- Phase 5 未开始
+- Phase 5 已作为本机候选启动：`phase5_started=true`，`phase5_status=candidate_local`
 - 媒体多轨 `PARTIAL`
 - Bridge 跨系统 `BLOCKED`
 - Formal Prisma / spectrum-bridge / lumen-congress / vtx-mercatus 按本机探测；缺失则显示 BLOCKED，不伪造投影或账本
@@ -53,5 +54,6 @@ P1a 原生协作入口（三类身份接入既有媒体房间事件）仍未按 
 
 1. 在具备 Prisma / spectrum-bridge 的机器上接通 Formal Prisma 投影，替换“仅宿主 SPECTRUM 记录”。
 2. 接通真实 V-ID 前继续拒绝把字符串当身份。
-3. Phase 5（组合、继承、创生、竞争）仍未开始。
+3. Phase 6（多元认知、决策复审、授权共享认知）仍未开始。
 4. 再把 UNIVERSAL CONGRESS 会议与既有 LiveKit 媒体房间做显式关联。
+5. Phase 5 目前是本机候选，不是生产放行，也不是 Native V-ID / Formal Prisma / 连续 VTX 账本。
