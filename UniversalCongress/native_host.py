@@ -1,0 +1,715 @@
+"""JSON-line host for the native V-Lens macOS app.
+
+Talks to the vendored UNIVERSAL CONGRESS Python engine. Does not invent
+congress state. Missing ecosystem adapters are reported as unavailable.
+production_clearance=false · live_market=0 · native_vid=false
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import traceback
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any, Optional
+
+from . import LIVE_MARKET, PRODUCTION_CLEARANCE
+from .adapters.bridge_exec import probe_bridge
+from .adapters.meeting_service import MeetingServiceAdapter
+from .adapters.prisma_formal import BRIDGE as SPECTRUM_BRIDGE
+from .adapters.prisma_formal import LUMEN, PRISMA_ROOT
+from .adapters.vtx_resources import DEFAULT_BIN as VTX_BIN
+from .engine import CongressError
+from .identity import AUTH_CLASS, AUTH_NOT, KIND_STATUS, CapabilityStatus, SubjectKind
+from .persona_congress import PersonaCongressHub
+from .prometheus import ExecutorKind, PrometheusEngine
+from .spectrum_congress import RIGHTS, MediaCapability, SpectrumCongress
+
+PIN_PATH = Path(__file__).resolve().parent / "PIN.json"
+HOST_PROTOCOL = "vlens-uc-host-1"
+
+
+def default_store_root() -> Path:
+    env = os.environ.get("VLENS_CONGRESS_ROOT")
+    if env:
+        return Path(env)
+    return Path.home() / "Library/Application Support/ClassroomLens/UniversalCongress"
+
+
+def _pin() -> dict[str, Any]:
+    if PIN_PATH.is_file():
+        return json.loads(PIN_PATH.read_text(encoding="utf-8"))
+    return {"commit": "unknown", "branch": "unknown"}
+
+
+def _jsonable(value: Any) -> Any:
+    if hasattr(value, "value") and not isinstance(value, (str, bytes, dict, list)):
+        try:
+            return value.value
+        except Exception:
+            pass
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set)):
+        return [_jsonable(v) for v in value]
+    if hasattr(value, "__dataclass_fields__"):
+        return _jsonable(asdict(value))
+    return value
+
+
+class NativeCongressHost:
+    def __init__(self, root: Optional[Path] = None):
+        self.root = Path(root or default_store_root())
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.hub = PersonaCongressHub.cold_load(self.root / "persona")
+        self.spectrum = SpectrumCongress(self.root / "spectrum")
+        self._load_spectrum()
+        self.prometheus: dict[str, PrometheusEngine] = {}
+        self.operator_id: Optional[str] = None
+        self.selected_congress: Optional[str] = None
+        self._load_session()
+        self._reload_prometheus()
+
+    def _session_path(self) -> Path:
+        return self.root / "native_session.json"
+
+    def _load_session(self) -> None:
+        path = self._session_path()
+        if not path.is_file():
+            return
+        data = json.loads(path.read_text(encoding="utf-8"))
+        op = data.get("operator_id")
+        if op and op in self.hub.ids.principals and not self.hub.ids.principals[op].revoked:
+            self.operator_id = op
+        selected = data.get("selected_congress")
+        if selected and selected in self.hub.congresses:
+            self.selected_congress = selected
+        elif self.hub.congresses:
+            self.selected_congress = next(iter(self.hub.congresses))
+
+    def _save_session(self) -> None:
+        payload = {
+            "operator_id": self.operator_id,
+            "selected_congress": self.selected_congress,
+            "production_clearance": False,
+            "live_market": 0,
+            "native_vid": False,
+        }
+        self._session_path().write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+    def _load_spectrum(self) -> None:
+        path = self.root / "spectrum" / "spectrum_state.json"
+        if not path.is_file():
+            return
+        data = json.loads(path.read_text(encoding="utf-8"))
+        from .spectrum_congress import FileSubjectRecord, TopicSpace
+
+        for eid, rec in (data.get("files") or {}).items():
+            self.spectrum.files[eid] = FileSubjectRecord(
+                entity_id=rec["entity_id"],
+                owner_entity_id=rec["owner_entity_id"],
+                container_ref=rec["container_ref"],
+                capabilities=list(rec.get("capabilities") or []),
+                awake=bool(rec.get("awake")),
+                enabled=bool(rec.get("enabled")),
+                meeting_id=rec.get("meeting_id"),
+                state=rec.get("state") or "dormant",
+                auth_generation=int(rec.get("auth_generation") or 1),
+                revoked_creds=list(rec.get("revoked_creds") or []),
+                is_attachment_upload=False,
+            )
+        for tid, topic in (data.get("topics") or {}).items():
+            self.spectrum.topics[tid] = TopicSpace(
+                topic_id=topic["topic_id"],
+                meeting_id=topic["meeting_id"],
+                members=set(topic.get("members") or []),
+                generation=int(topic.get("generation") or 1),
+            )
+        self.spectrum.grants = {
+            subject: {part: int(rights) for part, rights in parts.items()}
+            for subject, parts in (data.get("grants") or {}).items()
+        }
+        self.spectrum.revoked_tokens = set(data.get("revoked_tokens") or [])
+        self.spectrum.frozen_meetings = set(data.get("frozen_meetings") or [])
+
+    def _reload_prometheus(self) -> None:
+        for cid, eng in self.hub.congresses.items():
+            promo_root = self.root / "prometheus" / cid
+            engine = PrometheusEngine(eng, promo_root)
+            state = promo_root / "prometheus_state.json"
+            if state.is_file():
+                self._restore_prometheus(engine, json.loads(state.read_text(encoding="utf-8")))
+            self.prometheus[cid] = engine
+
+    def _restore_prometheus(self, engine: PrometheusEngine, data: dict[str, Any]) -> None:
+        from .prometheus import Decision, DeliveryArtifact, PrismaContract, VerifyRecord, WorkflowNode, WorkflowNodeKind
+
+        for did, raw in (data.get("decisions") or {}).items():
+            engine.decisions[did] = Decision(**raw)
+        for cid, raw in (data.get("contracts") or {}).items():
+            engine.contracts[cid] = PrismaContract(**raw)
+        for aid, raw in (data.get("artifacts") or {}).items():
+            engine.artifacts[aid] = DeliveryArtifact(**raw)
+        for vid, raw in (data.get("verifications") or {}).items():
+            engine.verifications[vid] = VerifyRecord(**raw)
+        for nid, raw in (data.get("workflows") or {}).items():
+            kind = raw.get("kind")
+            engine.workflows[nid] = WorkflowNode(
+                node_id=raw["node_id"],
+                kind=WorkflowNodeKind(kind) if not isinstance(kind, WorkflowNodeKind) else kind,
+                task_ids=list(raw.get("task_ids") or []),
+                depends_on=list(raw.get("depends_on") or []),
+                condition=raw.get("condition"),
+                max_retries=int(raw.get("max_retries") or 1),
+                timeout_s=float(raw.get("timeout_s") or 60.0),
+                source_decision=raw.get("source_decision") or "",
+            )
+        engine.vhub_refs = dict(data.get("vhub_refs") or {})
+        engine.writebacks = list(data.get("writebacks") or [])
+
+    def _require_operator(self) -> str:
+        if not self.operator_id or self.operator_id not in self.hub.ids.principals:
+            raise CongressError("NO_OPERATOR", "register and select a local operator first")
+        principal = self.hub.ids.principals[self.operator_id]
+        if principal.revoked:
+            raise CongressError("REVOKED", "operator revoked")
+        return self.operator_id
+
+    def _proof(self, entity_id: Optional[str] = None):
+        eid = entity_id or self._require_operator()
+        return self.hub.attest(eid)
+
+    def _congress(self, congress_id: Optional[str] = None):
+        cid = congress_id or self.selected_congress
+        if not cid or cid not in self.hub.congresses:
+            raise CongressError("NOT_FOUND", "no selected congress")
+        return cid, self.hub.congresses[cid]
+
+    def _admin_of(self, congress_id: str) -> str:
+        eng = self.hub.congresses[congress_id]
+        assert eng.charter is not None
+        operator = self._require_operator()
+        if operator in eng.charter.administrators:
+            return operator
+        raise CongressError("UNAUTHORIZED", "operator is not a congress administrator")
+
+    def persist(self) -> None:
+        self.hub.persist_all()
+        self.spectrum.persist()
+        for engine in self.prometheus.values():
+            engine.persist()
+        self._save_session()
+
+    def flags(self) -> dict[str, Any]:
+        return {
+            "production_clearance": bool(PRODUCTION_CLEARANCE),
+            "live_market": int(LIVE_MARKET),
+            "native_vid": False,
+            "auth_class": AUTH_CLASS,
+            "auth_not": AUTH_NOT,
+            "phase5_started": False,
+            "media_multi_track": "PARTIAL",
+            "bridge_cross_system": "BLOCKED",
+            "formal_veritas": False,
+            "prisma_compat_marker": "PRISMA_COMPAT_ADAPTER_NOT_FORMAL_INTEGRATION",
+            "host_protocol": HOST_PROTOCOL,
+            "engine_pin": _pin(),
+        }
+
+    def probes(self) -> dict[str, Any]:
+        meeting = MeetingServiceAdapter().health()
+        prisma_root_exists = PRISMA_ROOT.is_dir()
+        spectrum_bridge_exists = SPECTRUM_BRIDGE.is_file()
+        lumen_exists = LUMEN.is_file()
+        vtx_exists = Path(VTX_BIN).is_file()
+        vhub_journal_hint = Path.home() / "Veltrix-Workspace"
+        bridge = probe_bridge()
+        return {
+            "meeting_service": {
+                "ok": bool(meeting.get("ok")),
+                "detail": meeting,
+                "note": "Host MeetingService health probe; absence is recorded, not simulated.",
+            },
+            "formal_prisma": {
+                "status": "available" if prisma_root_exists and spectrum_bridge_exists else "BLOCKED",
+                "prisma_root": str(PRISMA_ROOT),
+                "prisma_root_exists": prisma_root_exists,
+                "spectrum_bridge": str(SPECTRUM_BRIDGE),
+                "spectrum_bridge_exists": spectrum_bridge_exists,
+                "lumen_congress_exists": lumen_exists,
+                "note": "Formal Prisma SOVEREIGN is consumed only when the frozen Prisma tree and spectrum-bridge binary exist. PrismaCompat remains the Phase 0–1 snapshot store.",
+            },
+            "vtx": {
+                "status": "available" if vtx_exists else "BLOCKED",
+                "bin": str(VTX_BIN),
+                "bin_exists": vtx_exists,
+                "continuous_ledger": "PARTIAL/BLOCKED",
+                "live_market": 0,
+            },
+            "vhub": {
+                "status": "journal_local",
+                "workspace_exists": vhub_journal_hint.is_dir(),
+                "note": "PROMETHEUS local loop can record a VHub-labelled journal; Hub MCP authority is not claimed unless separately wired.",
+            },
+            "bridge": bridge,
+        }
+
+    def snapshot(self) -> dict[str, Any]:
+        congresses = []
+        for cid, eng in self.hub.congresses.items():
+            charter = None
+            if eng.charter is not None:
+                charter = asdict(eng.charter)
+                charter["fingerprint"] = eng.charter.fingerprint()
+            members = []
+            for eid, member in eng.members.items():
+                principal = self.hub.ids.principals.get(eid)
+                auth = eng.auths.get(eid)
+                members.append(
+                    {
+                        "entity_id": eid,
+                        "display": member.display,
+                        "kind": None if principal is None else principal.kind.value,
+                        "exited": member.exited_at is not None,
+                        "history_retained": member.history_retained,
+                        "scopes": list(auth.scopes) if auth else [],
+                        "revoked": bool(auth.revoked) if auth else False,
+                        "generation": auth.generation if auth else None,
+                        "identity_is_permission": False,
+                    }
+                )
+            promo = self.prometheus.get(cid)
+            congresses.append(
+                {
+                    "congress_id": cid,
+                    "domain_id": eng.domain_id,
+                    "runtime_id": eng.runtime_id,
+                    "lifecycle": eng.axes.lifecycle.value,
+                    "activity": eng.axes.activity.value,
+                    "freeze": eng.axes.freeze.value,
+                    "session": eng.session,
+                    "media_room": eng.media_room,
+                    "budget_reserved": eng.budget_reserved,
+                    "budget_spent": eng.budget_spent,
+                    "charter": charter,
+                    "members": members,
+                    "topics": {
+                        tid: {
+                            "topic_id": t.topic_id,
+                            "title": t.title,
+                            "state": t.state.value,
+                            "resolution": t.resolution,
+                        }
+                        for tid, t in eng.axes.topics.items()
+                    },
+                    "tasks": {
+                        kid: {
+                            "task_id": t.task_id,
+                            "title": t.title,
+                            "state": t.state.value,
+                            "result": t.result,
+                            "settled": t.settled,
+                        }
+                        for kid, t in eng.axes.tasks.items()
+                    },
+                    "checkpoint": None if eng.checkpoint is None else asdict(eng.checkpoint),
+                    "subject": None if cid not in self.hub.subjects else asdict(self.hub.subjects[cid]),
+                    "evidence_tail": eng.evidence[-20:],
+                    "prometheus": None
+                    if promo is None
+                    else {
+                        "decisions": {k: asdict(v) for k, v in promo.decisions.items()},
+                        "contracts": {k: asdict(v) for k, v in promo.contracts.items()},
+                        "artifacts": {k: asdict(v) for k, v in promo.artifacts.items()},
+                        "verifications": {k: asdict(v) for k, v in promo.verifications.items()},
+                        "writebacks": promo.writebacks[-20:],
+                        "partial": promo.PARTIAL,
+                    },
+                }
+            )
+        principals = [p.public_record() | {"display": p.display} for p in self.hub.ids.principals.values()]
+        envelopes = []
+        for env in self.spectrum.envelopes:
+            envelopes.append(
+                {
+                    "envelope_id": env.envelope_id,
+                    "speaker": env.speaker,
+                    "audience_rule": env.audience_rule,
+                    "audience": env.audience,
+                    "topic_id": env.topic_id,
+                    "recipients": sorted(env.ciphertext_for),
+                    "denied": env.denied,
+                    "plaintext_in_snapshot": False,
+                }
+            )
+        return {
+            "flags": self.flags(),
+            "store_root": str(self.root),
+            "operator_id": self.operator_id,
+            "selected_congress": self.selected_congress,
+            "principals": principals,
+            "kind_status": {k.value: v.value for k, v in KIND_STATUS.items()},
+            "congresses": congresses,
+            "representations": [asdict(g) for g in self.hub.reps.values()],
+            "messages": [asdict(m) for m in self.hub.messages[-40:]],
+            "cross_domain": self.hub.cross_domain_status(),
+            "spectrum": {
+                "files": {k: asdict(v) for k, v in self.spectrum.files.items()},
+                "grants": self.spectrum.grants,
+                "topics": {
+                    k: {
+                        "topic_id": v.topic_id,
+                        "meeting_id": v.meeting_id,
+                        "members": sorted(v.members),
+                        "generation": v.generation,
+                    }
+                    for k, v in self.spectrum.topics.items()
+                },
+                "envelopes": envelopes,
+                "derived": [asdict(a) for a in self.spectrum.derived],
+                "partial": self.spectrum.PARTIAL,
+                "rights_bits": RIGHTS,
+            },
+            "probes": self.probes(),
+            "unimplemented": [
+                {"id": "phase5", "status": "NOT_STARTED", "detail": "COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN / FACULTAS"},
+                {"id": "native_vid", "status": "false", "detail": "local-ed25519-attest only"},
+                {"id": "composite_subject", "status": KIND_STATUS[SubjectKind.COMPOSITE].value},
+                {"id": "phase2_file_kind", "status": KIND_STATUS[SubjectKind.FILE].value, "detail": "SPECTRUM file subjects are a separate Phase 3 record"},
+                {"id": "media_multi_track", "status": "PARTIAL"},
+                {"id": "bridge_cross_system", "status": "BLOCKED"},
+                {"id": "production_clearance", "status": "false"},
+            ],
+            "empty": not self.hub.congresses and not self.hub.ids.principals,
+        }
+
+    def handle(self, op: str, args: dict[str, Any]) -> Any:
+        if op in {"ping", "status"}:
+            return {"ok": True, "protocol": HOST_PROTOCOL, "flags": self.flags()}
+        if op == "snapshot":
+            return self.snapshot()
+        if op == "select_congress":
+            cid = args["congress_id"]
+            if cid not in self.hub.congresses:
+                raise CongressError("NOT_FOUND", "congress")
+            self.selected_congress = cid
+            self.persist()
+            return {"selected_congress": cid}
+        if op == "register_subject":
+            kind = SubjectKind(args["kind"])
+            rec = self.hub.register_subject(
+                kind,
+                args["display"],
+                scopes=tuple(args.get("scopes") or ("participate", "task")),
+                budget_units=int(args.get("budget_units") or 10),
+            )
+            if self.operator_id is None and kind == SubjectKind.HUMAN:
+                self.operator_id = rec["entity_id"]
+            self.persist()
+            return rec
+        if op == "set_operator":
+            eid = args["entity_id"]
+            if eid not in self.hub.ids.principals:
+                raise CongressError("NOT_FOUND", "principal")
+            proof = self.hub.attest(eid)
+            self.hub.require_proof(proof)
+            self.operator_id = eid
+            self.persist()
+            return {"operator_id": eid, "auth_class": AUTH_CLASS, "native_vid": False}
+        if op == "create_congress":
+            proof = self._proof()
+            created = self.hub.create_congress(
+                proof,
+                mission=args["mission"],
+                template=args.get("template") or "single_admin",
+            )
+            self.selected_congress = created["congress_id"]
+            self._reload_prometheus()
+            self.persist()
+            return created
+        if op == "join_congress":
+            cid = args.get("congress_id") or self.selected_congress
+            joiner = args["entity_id"]
+            admin = self._admin_of(cid)
+            out = self.hub.join_congress(cid, self._proof(joiner), self._proof(admin))
+            self.persist()
+            return out
+        if op == "open_session":
+            cid, eng = self._congress(args.get("congress_id"))
+            actor = self._admin_of(cid) if self.operator_id in (eng.charter.administrators if eng.charter else []) else self._require_operator()
+            out = eng.open_session(actor, media_room=args.get("media_room"))
+            self.persist()
+            return out
+        if op == "close_session":
+            cid, eng = self._congress(args.get("congress_id"))
+            out = eng.close_session(self._require_operator())
+            self.persist()
+            return out
+        if op == "sleep":
+            cid, eng = self._congress(args.get("congress_id"))
+            out = eng.sleep(self._admin_of(cid))
+            self.persist()
+            return out
+        if op == "wake":
+            cid, eng = self._congress(args.get("congress_id"))
+            nonce = args.get("event_nonce") or os.urandom(8).hex()
+            out = eng.wake(self._admin_of(cid), nonce)
+            out["event_nonce"] = nonce
+            self.persist()
+            return out
+        if op == "hibernate":
+            cid, eng = self._congress(args.get("congress_id"))
+            out = eng.hibernate(self._admin_of(cid))
+            self.persist()
+            return out
+        if op == "restore":
+            cid, eng = self._congress(args.get("congress_id"))
+            fp = None if eng.charter is None else eng.charter.fingerprint()
+            out = eng.restore(self._admin_of(cid), expected_charter_fp=fp)
+            self.persist()
+            return out
+        if op == "freeze":
+            cid, eng = self._congress(args.get("congress_id"))
+            out = eng.freeze(self._admin_of(cid))
+            self.spectrum.freeze_meeting(cid)
+            self.persist()
+            return out
+        if op == "thaw":
+            cid, eng = self._congress(args.get("congress_id"))
+            out = eng.thaw(self._admin_of(cid), governance_approved=bool(args.get("governance_approved", True)))
+            self.spectrum.frozen_meetings.discard(cid)
+            self.persist()
+            return out
+        if op == "archive":
+            cid, eng = self._congress(args.get("congress_id"))
+            out = eng.archive(self._admin_of(cid))
+            self.persist()
+            return out
+        if op == "resolve_topic":
+            cid, eng = self._congress(args.get("congress_id"))
+            out = eng.discuss_and_resolve(self._require_operator(), args["title"], args["resolution"])
+            self.persist()
+            return out
+        if op == "create_task":
+            cid, eng = self._congress(args.get("congress_id"))
+            out = eng.create_task(self._require_operator(), args["title"])
+            self.persist()
+            return out
+        if op == "convene":
+            proof = self._proof()
+            out = self.hub.convene(
+                proof,
+                trigger=args["trigger"],
+                mission=args["mission"],
+                target_visibility=list(args.get("target_visibility") or []),
+            )
+            self.selected_congress = out["congress_id"]
+            self._reload_prometheus()
+            self.persist()
+            return out
+        if op == "grant_representation":
+            cid = args.get("congress_id") or self.selected_congress
+            grant = self.hub.grant_representation(
+                self._proof(self._admin_of(cid)),
+                cid,
+                args["representative_entity_id"],
+                scope=list(args.get("scope") or ["speak", "request"]),
+                disclosable=list(args.get("disclosable") or ["public_summary"]),
+                decision_power=list(args.get("decision_power") or []),
+                ttl_s=int(args.get("ttl_s") or 3600),
+            )
+            self.persist()
+            return grant
+        if op == "revoke_representation":
+            cid = args.get("congress_id") or self.selected_congress
+            out = self.hub.revoke_representation(self._proof(self._admin_of(cid)), args["grant_id"])
+            self.persist()
+            return out
+        if op == "spectrum_register_file":
+            rec = self.spectrum.register_file_subject(
+                entity_id=args["entity_id"],
+                owner_entity_id=args.get("owner_entity_id") or self._require_operator(),
+                container_ref=args["container_ref"],
+                capabilities=list(args.get("capabilities") or ["read_projection"]),
+                is_attachment_upload=bool(args.get("is_attachment_upload", False)),
+            )
+            self.persist()
+            return asdict(rec)
+        if op == "spectrum_wake_file":
+            self.spectrum.wake(args["entity_id"], args.get("actor") or self._require_operator())
+            self.persist()
+            return asdict(self.spectrum.files[args["entity_id"]])
+        if op == "spectrum_set_grant":
+            rights = args.get("rights")
+            if isinstance(rights, str):
+                rights = RIGHTS[rights]
+            self.spectrum.set_grant(args["subject"], args["partition"], int(rights), via=args.get("via") or "owner")
+            self.persist()
+            return {"subject": args["subject"], "partition": args["partition"], "rights": int(rights)}
+        if op == "spectrum_clear_grant":
+            self.spectrum.clear_grant(args["subject"], args["partition"])
+            self.persist()
+            return {"cleared": True}
+        if op == "spectrum_autonomia":
+            out = self.spectrum.autonomia_apply(
+                owner_ceiling_partitions=set(args.get("owner_ceiling_partitions") or ["public"]),
+                partition=args["partition"],
+                subject=args["subject"],
+                kind=args.get("kind") or "owner_rule",
+                model_approve=bool(args.get("model_approve", True)),
+                rights=int(args.get("rights") or RIGHTS["READ"]),
+            )
+            self.persist()
+            return out
+        if op == "spectrum_disclose":
+            env = self.spectrum.disclose(
+                speaker=args.get("speaker") or self._require_operator(),
+                plaintext=args["plaintext"],
+                audience_rule=args.get("audience_rule") or "subjects",
+                audience=list(args.get("audience") or []),
+                authorized=set(args.get("authorized") or args.get("audience") or []),
+                topic_id=args.get("topic_id"),
+                chair=args.get("chair"),
+            )
+            self.persist()
+            return {
+                "envelope_id": env.envelope_id,
+                "recipients": sorted(env.ciphertext_for),
+                "denied": env.denied,
+                "plaintext_in_result": False,
+            }
+        if op == "spectrum_open":
+            text = self.spectrum.open_envelope(args["envelope_id"], args["subject"])
+            return {"envelope_id": args["envelope_id"], "subject": args["subject"], "plaintext": text}
+        if op == "spectrum_receive":
+            return self.spectrum.receive_request(args["entity_id"], args["partition"], args["requester"])
+        if op == "spectrum_media_check":
+            return self.spectrum.check_media(args["subject"], MediaCapability(args["capability"]))
+        if op == "prometheus_propose":
+            cid, eng = self._congress(args.get("congress_id"))
+            promo = self.prometheus[cid]
+            topic_id = args.get("topic_id")
+            if not topic_id:
+                resolved = eng.discuss_and_resolve(
+                    self._require_operator(),
+                    args.get("title") or args["goal"],
+                    args.get("resolution") or args["goal"],
+                )
+                topic_id = resolved["topic_id"]
+            decision = promo.propose_decision(
+                self._require_operator(),
+                topic_id,
+                rationale=args.get("rationale") or args["goal"],
+                goal=args["goal"],
+                acceptance=args.get("acceptance") or "independent_hash_verify",
+                budget_cap=int(args.get("budget_cap") or 0),
+            )
+            self.persist()
+            return asdict(decision) | {"topic_id": topic_id}
+        if op == "prometheus_approve":
+            cid, _ = self._congress(args.get("congress_id"))
+            decision = self.prometheus[cid].approve_decision(self._admin_of(cid), args["decision_id"])
+            self.persist()
+            return asdict(decision)
+        if op == "prometheus_draft_contract":
+            cid, _ = self._congress(args.get("congress_id"))
+            probes = self.probes()
+            prisma_tip = "unavailable"
+            if probes["formal_prisma"]["prisma_root_exists"]:
+                try:
+                    import subprocess
+
+                    prisma_tip = subprocess.check_output(
+                        ["git", "-C", str(PRISMA_ROOT), "rev-parse", "--short", "HEAD"],
+                        text=True,
+                    ).strip()
+                except Exception:
+                    prisma_tip = "unreadable"
+            contract = self.prometheus[cid].draft_contract(
+                args["decision_id"],
+                delegator=args.get("delegator") or self._admin_of(cid),
+                executor=args["executor"],
+                executor_kind=ExecutorKind(args.get("executor_kind") or "deterministic_program"),
+                task_body=args["task_body"],
+                info_scopes=list(args.get("info_scopes") or ["public"]),
+                resource_limit=int(args.get("resource_limit") or 0),
+                prisma_tip=prisma_tip,
+            )
+            self.persist()
+            return asdict(contract) | {
+                "formal_prisma": probes["formal_prisma"]["status"],
+                "prisma_tip": prisma_tip,
+            }
+        if op == "prometheus_approve_contract":
+            cid, _ = self._congress(args.get("congress_id"))
+            contract = self.prometheus[cid].approve_contract(self._admin_of(cid), args["contract_id"])
+            self.persist()
+            return asdict(contract)
+        if op == "prometheus_execute":
+            cid, _ = self._congress(args.get("congress_id"))
+            artifact = self.prometheus[cid].execute_deterministic(args.get("actor") or self._require_operator(), args["contract_id"])
+            self.persist()
+            return asdict(artifact) | {"cross_system": False, "environment": "local"}
+        if op == "prometheus_verify":
+            cid, _ = self._congress(args.get("congress_id"))
+            rec = self.prometheus[cid].verify_independent(args["verifier"], args["artifact_id"])
+            self.persist()
+            return asdict(rec)
+        if op == "prometheus_writeback":
+            cid, _ = self._congress(args.get("congress_id"))
+            entry = self.prometheus[cid].writeback(
+                self._require_operator(),
+                decision_id=args["decision_id"],
+                artifact_id=args["artifact_id"],
+                verify_id=args["verify_id"],
+                resource_spent=int(args.get("resource_spent") or 0),
+            )
+            self.persist()
+            return entry
+        if op == "refuse_string_vid":
+            from .identity import refuse_string_as_vid
+
+            return refuse_string_as_vid(args.get("candidate") or "")
+        raise CongressError("UNKNOWN_OP", op)
+
+
+def _error_payload(exc: Exception) -> dict[str, Any]:
+    code = getattr(exc, "code", type(exc).__name__)
+    message = getattr(exc, "message", str(exc))
+    return {"ok": False, "error": {"code": code, "message": message}}
+
+
+def serve(root: Optional[Path] = None) -> None:
+    host = NativeCongressHost(root)
+    sys.stdout.write(json.dumps({"ok": True, "event": "ready", "protocol": HOST_PROTOCOL, "flags": host.flags()}, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        req_id = None
+        try:
+            req = json.loads(line)
+            req_id = req.get("id")
+            op = req.get("op") or ""
+            args = req.get("args") or {}
+            result = host.handle(op, args)
+            payload = {"id": req_id, "ok": True, "result": _jsonable(result)}
+            if op != "snapshot":
+                payload["snapshot"] = _jsonable(host.snapshot())
+        except Exception as exc:  # noqa: BLE001 — host must stay up and report honestly
+            payload = {"id": req_id, **_error_payload(exc)}
+            if os.environ.get("VLENS_HOST_TRACE") == "1":
+                payload["error"]["trace"] = traceback.format_exc()
+        sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str) + "\n")
+        sys.stdout.flush()
+
+
+def main() -> None:
+    root = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    serve(root)
+
+
+if __name__ == "__main__":
+    main()

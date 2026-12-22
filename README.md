@@ -1,5 +1,7 @@
 # V-Lens · Genesis 0.0.1
 
+当前 macOS 宿主以原生 **V-Lens.app** 启动。侧栏进入 UNIVERSAL CONGRESS 工作台；原课堂 / V-Capture 能力仍保留。Bundle ID 仍为 `local.classroomlens.app`，用户数据仍在 `Application Support/ClassroomLens`。引擎状态标志保持 `production_clearance=false`、`live_market=0`、`native_vid=false`。详见 [docs/vlens/07-native-macos.md](docs/vlens/07-native-macos.md)。
+
 ## 在 Mac 上独立构建
 
 在仓库根目录运行以下命令。首次运行需要联网，SwiftPM 会下载 LiveKit 的二进制依赖。
@@ -31,7 +33,7 @@ Mac 工作区的「远程课堂」可创建房间，将选中的最多九路画�
 
 ## 运行
 
-需要 macOS 14 或更新系统及 Swift 工具链。运行 `./build-app.sh` 后打开 `dist/ClassroomLens.app`，首次使用允许摄像头权限。
+需要 macOS 14 或更新系统及 Swift 工具链。运行 `./build-app.sh` 后打开 `dist/V-Lens.app`（`dist/ClassroomLens.app` 为同一构建的兼容副本），首次使用允许摄像头权限。
 
 已实现摄像头列表与输入切换、实时画面、1–5 倍显示缩放、拖拽矩形取景、可关闭的亮度锐化、冻结/恢复、PNG 保存与复制、本机中英文 OCR 与文字复制。保存和 OCR 使用取景与锐化后的画面，不包含显示缩放。恢复原始会清除取景、锐化和缩放。当前是基础原型，不是完整产品。设备列表在启动时获取，热插拔刷新尚待实现。
 

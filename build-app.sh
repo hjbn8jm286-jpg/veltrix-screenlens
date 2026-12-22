@@ -6,18 +6,28 @@ build_dir="${TMPDIR:-/tmp}/screenlens-native-build"
 if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]]; then
     export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
-swift build --scratch-path "$build_dir" -c "${CONFIGURATION:-release}" \
+# Pinned MedCore 1286630 fails Swift 6.4 region-isolation on Xcode 27. Prefer 26.6 when present.
+if [[ -z "${VLENS_KEEP_XCODE:-}" && -d /Applications/Xcode-26.6.app/Contents/Developer ]]; then
+    swift_version="$(swift --version 2>/dev/null || true)"
+    if [[ "$swift_version" == *"Swift version 6.4"* ]]; then
+        export DEVELOPER_DIR=/Applications/Xcode-26.6.app/Contents/Developer
+    fi
+fi
+swift build --disable-keychain --scratch-path "$build_dir" -c "${CONFIGURATION:-release}" \
     -Xlinker -rpath -Xlinker '@executable_path/../Frameworks'
-artifact="$PWD/dist/ClassroomLens.app"
+artifact="$PWD/dist/V-Lens.app"
+legacy_artifact="$PWD/dist/ClassroomLens.app"
 # File Provider may add FinderInfo while codesign is working. Even if the
 # build cache is synced, sign in a fresh, local per-user directory.
 stage="$(mktemp -d "$(getconf DARWIN_USER_TEMP_DIR)/screenlens.XXXXXXXX")"
 trap 'rm -rf "$stage"' EXIT
-app="$stage/ClassroomLens.app"
+app="$stage/V-Lens.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp -R Resources/Localization/*.lproj "$app/Contents/Resources/"
 cp Assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
-cp "$build_dir/${CONFIGURATION:-release}/ClassroomLens" "$app/Contents/MacOS/ClassroomLens"
+cp "$build_dir/${CONFIGURATION:-release}/ClassroomLens" "$app/Contents/MacOS/V-Lens"
+ditto UniversalCongress "$app/Contents/Resources/UniversalCongress"
+find "$app/Contents/Resources/UniversalCongress" -name '__pycache__' -type d -prune -exec rm -rf {} +
 products="$build_dir/${CONFIGURATION:-release}"
 mkdir -p "$app/Contents/Frameworks" "$app/Contents/Resources/MeetingService"
 for framework in LiveKitWebRTC RustLiveKitFFI; do
@@ -33,13 +43,14 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>ClassroomLens</string>
+<key>CFBundleExecutable</key><string>V-Lens</string>
 <key>CFBundleIdentifier</key><string>local.classroomlens.app</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleShortVersionString</key><string>1.0.2</string>
-<key>CFBundleVersion</key><string>42</string>
+<key>CFBundleVersion</key><string>43</string>
 <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>zh-Hant</string><string>en</string></array>
-<key>CFBundleName</key><string>课堂扩屏</string>
+<key>CFBundleDisplayName</key><string>V-Lens</string>
+<key>CFBundleName</key><string>V-Lens</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSCameraUsageDescription</key><string>用于实时显示课堂摄像头画面。</string>
@@ -58,12 +69,15 @@ xattr -cr "$app"
 codesign --force --sign - "$app"
 mkdir -p "$PWD/dist"
 ditto --norsrc "$app" "$artifact"
+ditto --norsrc "$app" "$legacy_artifact"
 xattr -cr "$artifact"
+xattr -cr "$legacy_artifact"
 codesign --verify --deep --strict "$app"
 # File Provider may attach FinderInfo to framework directories under Documents.
 # Archive from the verified native stage to preserve a portable signed release.
+ditto -c -k --norsrc --noextattr --keepParent "$app" "$PWD/dist/V-Lens-Mac-1.0.2.zip"
 ditto -c -k --norsrc --noextattr --keepParent "$app" "$PWD/dist/ClassroomLens-Mac-1.0.2.zip"
-for bundle in "$artifact" "$artifact"/Contents/Frameworks/*.framework "$artifact"/Contents/Resources/*.bundle; do
+for bundle in "$artifact" "$legacy_artifact" "$artifact"/Contents/Frameworks/*.framework "$artifact"/Contents/Resources/*.bundle; do
     xattr -d com.apple.FinderInfo "$bundle" 2>/dev/null || true
 done
-printf '%s\n' "$artifact" "$PWD/dist/ClassroomLens-Mac-1.0.2.zip"
+printf '%s\n' "$artifact" "$legacy_artifact" "$PWD/dist/V-Lens-Mac-1.0.2.zip"

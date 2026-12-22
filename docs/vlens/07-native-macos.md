@@ -1,0 +1,57 @@
+# V-Lens 原生 macOS 工作台
+
+本轮把现有 ClassroomLens SwiftUI 宿主推进为可启动的 **V-Lens.app**。界面是 SwiftUI / AppKit，没有 WebKit 或 Electron。
+
+## 品牌与兼容
+
+| 项 | 决定 |
+|---|---|
+| 应用包 | `dist/V-Lens.app`（同时保留 `dist/ClassroomLens.app` 副本，便于旧路径） |
+| 显示名 | V-Lens |
+| Bundle ID | **保持** `local.classroomlens.app` |
+| 用户数据 | **保持** `~/Library/Application Support/ClassroomLens/` |
+| 会议引擎数据 | `~/Library/Application Support/ClassroomLens/UniversalCongress/` |
+| 可执行文件 | 包内改为 `V-Lens`；SwiftPM 产品名仍是 `ClassroomLens` |
+
+未改 Bundle ID 和数据目录，是为了继续读取已有课堂笔记、会议凭据和场景预设。
+
+## 集成方式
+
+采用 **真实接入** 公开仓库 `veltrix-universal-congress` 的 Python 引擎，而不是在 Swift 里重写一套看起来像会议的假状态。
+
+- 源：`prometheus-congress-0.4.0` @ `c85522c7bf33288d60f0e9880732712ca7fe9d59`
+- 本仓库只保存只读拷贝：`UniversalCongress/` + `PIN.json`
+- 原生宿主：`UniversalCongress/native_host.py`（JSON 行协议）
+- Swift 客户端：`CongressEngineClient` 启动 `python3 -m UniversalCongress.native_host`
+
+界面上的会议、主体、SPECTRUM 信封和 PROMETHEUS 交付记录都来自该进程的 snapshot。引擎未启动或尚未创建对象时，列表为空。
+
+## 已接通的引擎能力
+
+- 多轴生命周期：created/active/waiting/dormant/hibernated/archived 与独立 freeze、activity
+- 宪章 Constitutio（single_admin；扩展治理钩子仍关闭）
+- Persona 主体注册、本地 Ed25519 认证、入会、代表权授予/撤销
+- SPECTRUM：文件主体记录、grant、按主体打开信封、未授权拒绝
+- PROMETHEUS：决议 → 契约 → 本地确定性交付 → 独立哈希核验 → 回写
+
+## 诚实边界
+
+- `production_clearance=false`
+- `live_market=0`
+- `native_vid=false`（仅 `local-ed25519-attest`）
+- Phase 5 未开始
+- 媒体多轨 `PARTIAL`
+- Bridge 跨系统 `BLOCKED`
+- Formal Prisma / spectrum-bridge / lumen-congress / vtx-mercatus 按本机探测；缺失则显示 BLOCKED，不伪造投影或账本
+- PrismaCompat 仍只用于 Phase 0–1 快照，标记 `PRISMA_COMPAT_ADAPTER_NOT_FORMAL_INTEGRATION`
+- `formal_veritas=false`
+- 原 ClassroomLens / V-Capture 课堂工作区保留在侧栏 **V-Capture**
+
+P1a 原生协作入口（三类身份接入既有媒体房间事件）仍未按 `04-roadmap.md` 验收，不因本工作台而宣称完成。
+
+## 建议下一步
+
+1. 在具备 Prisma / spectrum-bridge 的机器上接通 Formal Prisma 投影，替换“仅宿主 SPECTRUM 记录”。
+2. 接通真实 V-ID 前继续拒绝把字符串当身份。
+3. Phase 5（组合、继承、创生、竞争）仍未开始。
+4. 再把 UNIVERSAL CONGRESS 会议与既有 LiveKit 媒体房间做显式关联。

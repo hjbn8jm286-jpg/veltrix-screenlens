@@ -17,7 +17,7 @@ import CoreImage.CIFilterBuiltins
         // The default SIGPIPE disposition terminates the entire macOS app.
         signal(SIGPIPE, SIG_IGN)
     }
-    var body: some Scene { Window(L("课堂扩屏"), id: "main") { DualClassroomView().environment(\.locale,Locale(identifier:appLanguage)) }.defaultSize(width: 1440, height: 810).commands { ClassroomCommands() } }
+    var body: some Scene { Window("V-Lens", id: "main") { VLensWorkspace().environment(\.locale,Locale(identifier:appLanguage)) }.defaultSize(width: 1440, height: 860).commands { ClassroomCommands() } }
 }
 
 #endif

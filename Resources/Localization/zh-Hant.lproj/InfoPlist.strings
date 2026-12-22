@@ -1,5 +1,5 @@
-"CFBundleDisplayName" = "課堂擴屏";
-"CFBundleName" = "課堂擴屏";
+"CFBundleDisplayName" = "V-Lens";
+"CFBundleName" = "V-Lens";
 "NSCameraUsageDescription" = "顯示所選攝影機的課堂即時畫面。";
 "NSLocalNetworkUsageDescription" = "探索並連接附近的課堂擴屏裝置。";
 "NSMicrophoneUsageDescription" = "用於錄製課堂聲音、口述筆記和即時字幕。手動開啟共享後，可將麥克風聲音傳送至已配對的字幕接收端。";
