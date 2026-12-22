@@ -2,7 +2,8 @@ import SwiftUI
 
 enum VLensPane: String, CaseIterable, Identifiable, Hashable {
     case overview, congress, subjects, spectrum, prometheus
-    case compositio, successio, genesis, certamen, capture
+    case compositio, successio, genesis, certamen
+    case cognitio, review, share, capture
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -15,6 +16,9 @@ enum VLensPane: String, CaseIterable, Identifiable, Hashable {
         case .successio: return "SUCCESSIO 继承"
         case .genesis: return "GENESIS 创生"
         case .certamen: return "CERTAMEN 竞争"
+        case .cognitio: return "多元认知"
+        case .review: return "决策复审"
+        case .share: return "授权共享认知"
         case .capture: return "V-Capture"
         }
     }
@@ -29,6 +33,9 @@ enum VLensPane: String, CaseIterable, Identifiable, Hashable {
         case .successio: return "arrow.triangle.branch"
         case .genesis: return "sparkles"
         case .certamen: return "flag.2.crossed"
+        case .cognitio: return "brain.head.profile"
+        case .review: return "checkmark.seal"
+        case .share: return "person.2.badge.gearshape"
         case .capture: return "video"
         }
     }
@@ -57,6 +64,11 @@ struct VLensWorkspace: View {
                 }
                 Section(L("第五阶段演进")) {
                     ForEach([VLensPane.compositio, .successio, .genesis, .certamen]) { item in
+                        Label(L(item.title), systemImage: item.symbol).tag(item)
+                    }
+                }
+                Section(L("第六阶段")) {
+                    ForEach([VLensPane.cognitio, .review, .share]) { item in
                         Label(L(item.title), systemImage: item.symbol).tag(item)
                     }
                 }
@@ -122,6 +134,9 @@ struct VLensWorkspace: View {
                 case .successio: VLensSuccessioPane(engine: engine)
                 case .genesis: VLensGenesisPane(engine: engine)
                 case .certamen: VLensCertamenPane(engine: engine)
+                case .cognitio: VLensCognitioPane(engine: engine)
+                case .review: VLensReviewPane(engine: engine)
+                case .share: VLensSharePane(engine: engine)
                 case .capture: EmptyView()
                 }
             }
@@ -137,6 +152,7 @@ private struct VLensSidebarFooter: View {
         VStack(alignment: .leading, spacing: 6) {
             VLensStatusPill(text: engine.engineReady ? L("本机引擎") : L("未连接"), tone: engine.engineReady ? .green : .orange)
             Text("Phase 5 · \(CongressJSON.string(flags["phase5_status"]).isEmpty ? "candidate_local" : CongressJSON.string(flags["phase5_status"]))")
+            Text("Phase 6 · \(CongressJSON.string(flags["phase6_status"]).isEmpty ? "candidate_local" : CongressJSON.string(flags["phase6_status"]))")
             Text("production_clearance=false")
             Text("live_market=0 · native_vid=false")
         }
@@ -180,7 +196,7 @@ struct CongressOverviewPane: View {
                         VLensStatusPill(text: "P3 SPECTRUM", tone: .green)
                         VLensStatusPill(text: "P4 PROMETHEUS", tone: .green)
                         VLensStatusPill(text: "P5 \(CongressJSON.string(flags["phase5_status"]))", tone: .blue)
-                        VLensStatusPill(text: "P6 NOT_STARTED", tone: .orange)
+                        VLensStatusPill(text: "P6 \(CongressJSON.string(flags["phase6_status"]).isEmpty ? "candidate_local" : CongressJSON.string(flags["phase6_status"]))", tone: .blue)
                     }
                 }
                 DisclosureGroup(isExpanded: $showProbes) {

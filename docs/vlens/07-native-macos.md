@@ -45,6 +45,7 @@
 - `media_multi_track=PARTIAL`：LiveKit 风格的 publish / mute / unmute / stop / disconnect 已同步进宿主轨道登记，并有 Swift 与 Python 测试。本机没有完成 live SFU 房间验证，因此不升为完整多轨验收。
 - `bridge_cross_system=BLOCKED`：已有 loopback 与两进程 HTTP 对端传输、签名信封、权利检查和 AURUM 隔离。本地测试对端不记为跨系统放行。
 - Phase 5 已作为本机候选启动：`phase5_started=true`，`phase5_status=candidate_local`
+- Phase 6 已作为本机候选启动：`phase6_started=true`，`phase6_status=candidate_local`。多元认知保留异议，不强制共识；决策复审用哈希链回原始决议且不覆盖原文；授权共享认知要求显式 `owner_grant` 与范围，撤销后拒绝读取，并拒绝复制私钥。这不是生产放行。
 - 媒体多轨 `PARTIAL`
 - Bridge 跨系统 `BLOCKED`
 - Formal Prisma / spectrum-bridge / lumen-congress 按发现路径探测；缺失则显示 BLOCKED 和 missing 列表，不伪造投影。测试覆盖合同校验和缺失诊断。
@@ -59,7 +60,7 @@ P1a 原生协作入口（三类身份接入既有媒体房间事件）仍未按 
 
 1. 在具备 Prisma / spectrum-bridge 的机器上接通 Formal Prisma 投影，替换“仅宿主 SPECTRUM 记录”。
 2. 接通真实 V-ID 前继续拒绝把字符串当身份。
-3. Phase 6（多元认知、决策复审、授权共享认知）仍未开始。
+3. Phase 6 目前是本机候选 `candidate_local`，不是生产验收。
 4. 再把 UNIVERSAL CONGRESS 会议与既有 LiveKit 媒体房间做显式关联。
 5. Phase 5 目前是本机候选，不是生产放行，也不是 Native V-ID / Formal Prisma。界面已改为用户驱动的门禁流程，但仍不是生产验收。
 6. 未标记 `isolation=aurum_vita` 的普通显示名主体不会被硬拦截。SPECTRUM 文件主体和合同 ID 若不是 Persona 主体，也不在该分类范围内。

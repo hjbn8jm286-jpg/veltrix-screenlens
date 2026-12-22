@@ -27,6 +27,7 @@ from .engine import CongressError
 from .identity import AUTH_CLASS, AUTH_NOT, KIND_STATUS, CapabilityStatus, SubjectKind
 from .persona_congress import PersonaCongressHub
 from .phase5 import PHASE5_STATUS, Phase5Engine
+from .phase6 import PHASE6_STATUS, Phase6Engine
 from .prometheus import ExecutorKind, PrometheusEngine
 from .spectrum_congress import RIGHTS, MediaCapability, SpectrumCongress
 
@@ -90,6 +91,11 @@ class NativeCongressHost:
             principals=self.hub.ids.principals,
             congress_freeze=self._congress_frozen,
             congress_members=self._congress_member_ids,
+        )
+        self.phase6 = Phase6Engine(
+            self.root / "phase6",
+            principals=self.hub.ids.principals,
+            congress_freeze=self._congress_frozen,
         )
         self.passports = LocalPassportStore(self.root / "passports", self.hub.ids)
         self.media_tracks = MediaTrackRegistry(self.root / "media_tracks")
@@ -237,6 +243,7 @@ class NativeCongressHost:
         for engine in self.prometheus.values():
             engine.persist()
         self.phase5.persist()
+        self.phase6.persist()
         self._save_session()
 
     def flags(self) -> dict[str, Any]:
@@ -251,6 +258,8 @@ class NativeCongressHost:
             "local_passport": "local-ed25519-attest",
             "phase5_started": True,
             "phase5_status": PHASE5_STATUS,
+            "phase6_started": True,
+            "phase6_status": PHASE6_STATUS,
             "media_multi_track": "PARTIAL",
             "bridge_cross_system": peer.get("cross_system_execution") or "BLOCKED",
             "native_vid_remaining": vid.get("remaining") or "",
@@ -402,11 +411,12 @@ class NativeCongressHost:
             },
             "probes": self.probes(),
             "phase5": self._phase5_snapshot(),
+            "phase6": self.phase6.snapshot(),
             "passports": self.passports.snapshot(),
             "media_tracks": self.media_tracks.diagnostics(),
             "unimplemented": [
                 {"id": "phase5", "status": PHASE5_STATUS, "detail": "local candidate: COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN; not production"},
-                {"id": "phase6", "status": "NOT_STARTED", "detail": "COGNITIO PLURALIS / decision review / shared cognition"},
+                {"id": "phase6", "status": PHASE6_STATUS, "detail": "local candidate: COGNITIO PLURALIS / decision review / shared cognition; not production"},
                 {"id": "native_vid", "status": "true" if self.flags()["native_vid"] else "false", "detail": self.flags().get("native_vid_remaining") or "configured Native V-ID endpoint"},
                 {"id": "composite_subject", "status": "candidate_local", "detail": "Phase 5 COMPOSITIO records; Phase 2 kind register still refuses bare composite"},
                 {"id": "phase2_file_kind", "status": KIND_STATUS[SubjectKind.FILE].value, "detail": "SPECTRUM file subjects are a separate Phase 3 record"},
@@ -1019,6 +1029,88 @@ class NativeCongressHost:
                 source_isolation=(src.isolation if src else ""),
                 target_isolation=(tgt.isolation if tgt else ""),
             )
+        if op == "phase6_record_decision":
+            out = self.phase6.record_decision(
+                congress_id=args.get("congress_id") or self.selected_congress or "",
+                body=_require_present(args, "body", "decision body must be entered explicitly"),
+                decision_id=args.get("decision_id") or "",
+            )
+            self.persist()
+            return out
+        if op == "phase6_submit_perspective":
+            out = self.phase6.submit_perspective(
+                congress_id=args.get("congress_id") or self.selected_congress or "",
+                subject=args.get("subject") or self._require_operator(),
+                stance=_require_present(args, "stance", "stance must be entered explicitly"),
+                evidence=_require_present(args, "evidence", "evidence must be entered explicitly"),
+                dissent=_require_explicit_bool(args, "dissent"),
+                target=args.get("target") or "",
+                rights_ok=_require_explicit_bool(args, "rights_ok"),
+            )
+            self.persist()
+            return out
+        if op == "phase6_open_review":
+            out = self.phase6.open_review(
+                decision_id=args["decision_id"],
+                opener=args.get("opener") or self._require_operator(),
+                rights_ok=_require_explicit_bool(args, "rights_ok"),
+            )
+            self.persist()
+            return out
+        if op == "phase6_attach_evidence":
+            out = self.phase6.attach_counter_evidence(
+                review_id=args["review_id"],
+                subject=args.get("subject") or self._require_operator(),
+                body=_require_present(args, "body", "counter-evidence must be entered explicitly"),
+                dissent=_require_explicit_bool(args, "dissent"),
+                rights_ok=_require_explicit_bool(args, "rights_ok"),
+            )
+            self.persist()
+            return out
+        if op == "phase6_close_review":
+            if "outcome" not in args:
+                raise CongressError("GATE", "outcome must be chosen explicitly")
+            out = self.phase6.close_review(
+                review_id=args["review_id"],
+                closer=args.get("closer") or self._require_operator(),
+                outcome=args["outcome"],
+                rights_ok=_require_explicit_bool(args, "rights_ok"),
+                quorum_ok=_require_explicit_bool(args, "quorum_ok"),
+                audit_ok=_require_explicit_bool(args, "audit_ok"),
+                amendment=args.get("amendment") or "",
+            )
+            self.persist()
+            return out
+        if op == "phase6_create_artifact":
+            out = self.phase6.create_artifact(
+                owner=args.get("owner") or self._require_operator(),
+                congress_id=args.get("congress_id") or self.selected_congress or "",
+                body=_require_present(args, "body", "artifact body must be entered explicitly"),
+                scope=list(_require_present(args, "scope", "scope must be chosen explicitly")),
+                rights_ok=_require_explicit_bool(args, "rights_ok"),
+            )
+            self.persist()
+            return out
+        if op == "phase6_grant_share":
+            out = self.phase6.grant_share(
+                owner=args.get("owner") or self._require_operator(),
+                recipient=args["recipient"],
+                artifact_id=args["artifact_id"],
+                scope=list(_require_present(args, "scope", "scope must be chosen explicitly")),
+                owner_grant=_require_explicit_bool(args, "owner_grant"),
+            )
+            self.persist()
+            return out
+        if op == "phase6_read_share":
+            return self.phase6.read_share(reader=args.get("reader") or self._require_operator(), grant_id=args["grant_id"])
+        if op == "phase6_revoke_share":
+            out = self.phase6.revoke_share(
+                owner=args.get("owner") or self._require_operator(),
+                grant_id=args["grant_id"],
+                owner_grant=_require_explicit_bool(args, "owner_grant"),
+            )
+            self.persist()
+            return out
         raise CongressError("UNKNOWN_OP", op)
 
     def _phase5_snapshot(self) -> dict[str, Any]:
