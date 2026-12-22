@@ -187,8 +187,12 @@ struct CongressOverviewPane: View {
                     VStack(alignment: .leading, spacing: 10) {
                         probeLine("MeetingService", CongressJSON.bool(CongressJSON.dict(probes["meeting_service"])["ok"]) ? "ok" : "unavailable")
                         probeLine("Formal Prisma", CongressJSON.string(CongressJSON.dict(probes["formal_prisma"])["status"]))
+                        probeLine("Prisma missing", CongressJSON.strings(CongressJSON.dict(probes["formal_prisma"])["missing"]).joined(separator: ", "))
                         probeLine("VHub", CongressJSON.string(CongressJSON.dict(probes["vhub"])["status"]))
                         probeLine("Bridge", CongressJSON.string(CongressJSON.dict(probes["bridge"])["cross_system_execution"]))
+                        probeLine("Bridge loopback", CongressJSON.string(CongressJSON.dict(CongressJSON.dict(probes["bridge"])["loopback"])["implementation"]))
+                        probeLine("media tracks live", CongressJSON.string(CongressJSON.dict(snap["media_tracks"])["live_count"]))
+                        probeLine("native_vid remaining", CongressJSON.string(flags["native_vid_remaining"]))
                         Divider()
                         probeLine("production_clearance", CongressJSON.bool(flags["production_clearance"]) ? "true" : "false")
                         probeLine("live_market", CongressJSON.string(flags["live_market"]))
@@ -447,6 +451,12 @@ struct CongressSubjectsPane: View {
                                     engine.call("classify_isolation", args: [
                                         "entity_id": CongressJSON.string(row["entity_id"]),
                                         "isolation": "aurum_vita",
+                                    ])
+                                }
+                                Button(L("签发本机护照")) {
+                                    engine.call("issue_passport", args: [
+                                        "entity_id": CongressJSON.string(row["entity_id"]),
+                                        "audience": "local",
                                     ])
                                 }
                                 Button(L("加入当前会议")) {

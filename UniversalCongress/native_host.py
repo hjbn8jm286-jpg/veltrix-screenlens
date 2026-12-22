@@ -17,8 +17,10 @@ from typing import Any, Optional
 from . import LIVE_MARKET, PRODUCTION_CLEARANCE
 from .adapters.bridge_exec import probe_bridge
 from .adapters.meeting_service import MeetingServiceAdapter
-from .adapters.prisma_formal import BRIDGE as SPECTRUM_BRIDGE
-from .adapters.prisma_formal import LUMEN, PRISMA_ROOT
+from .adapters.cross_bridge import LoopbackBridge
+from .adapters.prisma_formal import diagnose_formal_prisma, discover_prisma_root
+from .local_passport import LocalPassportStore
+from .media_tracks import MediaTrackRegistry
 
 from .engine import CongressError
 from .identity import AUTH_CLASS, AUTH_NOT, KIND_STATUS, CapabilityStatus, SubjectKind
@@ -88,6 +90,9 @@ class NativeCongressHost:
             congress_freeze=self._congress_frozen,
             congress_members=self._congress_member_ids,
         )
+        self.passports = LocalPassportStore(self.root / "passports", self.hub.ids)
+        self.media_tracks = MediaTrackRegistry(self.root / "media_tracks")
+        self.loopback = LoopbackBridge()
         self.operator_id: Optional[str] = None
         self.selected_congress: Optional[str] = None
         self._load_session()
@@ -239,10 +244,12 @@ class NativeCongressHost:
             "native_vid": False,
             "auth_class": AUTH_CLASS,
             "auth_not": AUTH_NOT,
+            "local_passport": "local-ed25519-attest",
             "phase5_started": True,
             "phase5_status": PHASE5_STATUS,
             "media_multi_track": "PARTIAL",
             "bridge_cross_system": "BLOCKED",
+            "native_vid_remaining": "Native V-ID authentication service is not present",
             "formal_veritas": False,
             "prisma_compat_marker": "PRISMA_COMPAT_ADAPTER_NOT_FORMAL_INTEGRATION",
             "host_protocol": HOST_PROTOCOL,
@@ -251,26 +258,17 @@ class NativeCongressHost:
 
     def probes(self) -> dict[str, Any]:
         meeting = MeetingServiceAdapter().health()
-        prisma_root_exists = PRISMA_ROOT.is_dir()
-        spectrum_bridge_exists = SPECTRUM_BRIDGE.is_file()
-        lumen_exists = LUMEN.is_file()
+        formal = diagnose_formal_prisma()
         vhub_journal_hint = Path.home() / "Veltrix-Workspace"
         bridge = probe_bridge()
+        bridge["loopback"] = self.loopback.status()
         return {
             "meeting_service": {
                 "ok": bool(meeting.get("ok")),
                 "detail": meeting,
                 "note": "Host MeetingService health probe; absence is recorded, not simulated.",
             },
-            "formal_prisma": {
-                "status": "available" if prisma_root_exists and spectrum_bridge_exists else "BLOCKED",
-                "prisma_root": str(PRISMA_ROOT),
-                "prisma_root_exists": prisma_root_exists,
-                "spectrum_bridge": str(SPECTRUM_BRIDGE),
-                "spectrum_bridge_exists": spectrum_bridge_exists,
-                "lumen_congress_exists": lumen_exists,
-                "note": "Formal Prisma SOVEREIGN is consumed only when the frozen Prisma tree and spectrum-bridge binary exist. PrismaCompat remains the Phase 0–1 snapshot store.",
-            },
+            "formal_prisma": formal,
             "vhub": {
                 "status": "journal_local",
                 "workspace_exists": vhub_journal_hint.is_dir(),
@@ -397,6 +395,8 @@ class NativeCongressHost:
             },
             "probes": self.probes(),
             "phase5": self._phase5_snapshot(),
+            "passports": self.passports.snapshot(),
+            "media_tracks": self.media_tracks.diagnostics(),
             "unimplemented": [
                 {"id": "phase5", "status": PHASE5_STATUS, "detail": "local candidate: COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN; not production"},
                 {"id": "phase6", "status": "NOT_STARTED", "detail": "COGNITIO PLURALIS / decision review / shared cognition"},
@@ -655,7 +655,7 @@ class NativeCongressHost:
                     import subprocess
 
                     prisma_tip = subprocess.check_output(
-                        ["git", "-C", str(PRISMA_ROOT), "rev-parse", "--short", "HEAD"],
+                        ["git", "-C", str(discover_prisma_root()), "rev-parse", "--short", "HEAD"],
                         text=True,
                     ).strip()
                 except Exception:
@@ -948,6 +948,41 @@ class NativeCongressHost:
                 raise CongressError("STEP", step)
             self.persist()
             return out
+        if op == "issue_passport":
+            return self.passports.issue(args.get("entity_id") or self._require_operator(), audience=args.get("audience") or "local")
+        if op == "verify_passport":
+            return self.passports.verify(args["passport_id"], audience=args.get("audience"))
+        if op == "revoke_passport":
+            return self.passports.revoke(args["passport_id"])
+        if op == "media_track_publish":
+            owner = args.get("owner") or self._require_operator()
+            principal = self.hub.ids.principals.get(owner)
+            if principal and principal.isolation == "aurum_vita":
+                raise CongressError("AURUM", "AURUM VITA subjects cannot publish media tracks")
+            return self.media_tracks.publish(
+                meeting_id=args.get("meeting_id") or self.selected_congress or "local",
+                owner=owner,
+                kind=args["kind"],
+                label=args.get("label") or "",
+            )
+        if op == "media_track_state":
+            return self.media_tracks.set_state(args["track_id"], args["state"])
+        if op == "bridge_loopback_dispatch":
+            source = args.get("source") or self._require_operator()
+            target = args["target"]
+            src = self.hub.ids.principals.get(source)
+            tgt = self.hub.ids.principals.get(target)
+            if target not in self.loopback.peers:
+                self.loopback.register_peer(target, isolation=(tgt.isolation if tgt else ""))
+            return self.loopback.dispatch(
+                source=source,
+                target=target,
+                action=args.get("action") or "echo",
+                payload=dict(args.get("payload") or {}),
+                rights_ok=bool(args.get("rights_ok")) if "rights_ok" in args else False,
+                source_isolation=(src.isolation if src else ""),
+                target_isolation=(tgt.isolation if tgt else ""),
+            )
         raise CongressError("UNKNOWN_OP", op)
 
     def _phase5_snapshot(self) -> dict[str, Any]:

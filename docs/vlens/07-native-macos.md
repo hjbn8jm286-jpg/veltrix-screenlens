@@ -41,11 +41,13 @@
 
 - `production_clearance=false`
 - `live_market=0`
-- `native_vid=false`（仅 `local-ed25519-attest`）
+- `native_vid=false`（仅 `local-ed25519-attest`）。本机已实现 Ed25519 护照签发、验签和撤销，但这不是 Native V-ID 服务。剩余外部条件是可调用的 Native V-ID 认证服务。
+- `media_multi_track=PARTIAL`：宿主已有独立 audio/video/screen 轨道登记、同时发布、静音和停止，但尚未与 LiveKit 会议会话同步。
+- `bridge_cross_system=BLOCKED`：仓库内已有 loopback 协议、权利检查和 AURUM 隔离测试；本机没有已验证的外部节点，因此不把 loopback 标成跨系统成功。
 - Phase 5 已作为本机候选启动：`phase5_started=true`，`phase5_status=candidate_local`
 - 媒体多轨 `PARTIAL`
 - Bridge 跨系统 `BLOCKED`
-- Formal Prisma / spectrum-bridge / lumen-congress 按本机探测；缺失则显示 BLOCKED，不伪造投影
+- Formal Prisma / spectrum-bridge / lumen-congress 按发现路径探测；缺失则显示 BLOCKED 和 missing 列表，不伪造投影。测试覆盖合同校验和缺失诊断。
 - 外部资源账本已从本仓库删除，界面不再显示该项
 - PrismaCompat 仍只用于 Phase 0–1 快照，标记 `PRISMA_COMPAT_ADAPTER_NOT_FORMAL_INTEGRATION`
 - `formal_veritas=false`
