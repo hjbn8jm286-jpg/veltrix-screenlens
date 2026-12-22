@@ -83,6 +83,9 @@ class Principal:
     context_id: str = field(default_factory=lambda: "ctx_" + secrets.token_hex(8))
     mailbox: str = field(default_factory=lambda: "mbox_" + secrets.token_hex(8))
     created_at: float = field(default_factory=time.time)
+    # Explicit isolation classification. Empty means ordinary.
+    # AURUM VITA isolation uses this marker; display-name substrings are only a secondary heuristic.
+    isolation: str = ""
 
     def public_record(self) -> dict[str, Any]:
         return {
@@ -98,6 +101,7 @@ class Principal:
             "budget_units": self.budget_units,
             "context_id": self.context_id,
             "mailbox": self.mailbox,
+            "isolation": self.isolation,
             "pubkey_sha256": hashlib.sha256(self.public_pem.encode()).hexdigest(),
         }
 
@@ -133,10 +137,14 @@ class IdentityRegistry:
         display: str,
         scopes: tuple[str, ...] = ("participate",),
         budget_units: int = 0,
+        isolation: str = "",
     ) -> Principal:
         status = KIND_STATUS[kind]
         if status == CapabilityStatus.NOT_IMPLEMENTED:
             raise ValueError(f"subject kind {kind.value} is NOT_IMPLEMENTED in Phase 2")
+        isolation = (isolation or "").strip()
+        if isolation not in {"", "aurum_vita"}:
+            raise ValueError(f"unsupported isolation classification {isolation}")
         entity_id = "ent_" + secrets.token_hex(16)
         key_dir = self.root / entity_id
         key_dir.mkdir(parents=True, exist_ok=True)
@@ -154,6 +162,7 @@ class IdentityRegistry:
             capability_status=status,
             scopes=scopes,
             budget_units=budget_units,
+            isolation=isolation,
         )
         self.principals[entity_id] = principal
         meta = principal.public_record()
@@ -276,6 +285,19 @@ class IdentityRegistry:
         p = self.principals[entity_id]
         p.revoked = True
         p.generation += 1
+
+    def classify_isolation(self, entity_id: str, isolation: str) -> Principal:
+        isolation = (isolation or "").strip()
+        if isolation not in {"", "aurum_vita"}:
+            raise ValueError(f"unsupported isolation classification {isolation}")
+        p = self.principals[entity_id]
+        p.isolation = isolation
+        meta_path = Path(p.private_path).with_name("principal.json")
+        if meta_path.is_file():
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            meta["isolation"] = isolation
+            meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        return p
 
     def authenticate(self, entity_id: str) -> SessionProof:
         """Convenience: challenge + prove for same process (still real crypto)."""

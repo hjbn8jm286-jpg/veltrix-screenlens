@@ -250,6 +250,7 @@ struct VLensNewSubjectSheet: View {
     @Binding var isPresented: Bool
     @State private var display = ""
     @State private var kind = "human"
+    @State private var isolation = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L("注册主体")).font(.title3.weight(.semibold))
@@ -257,20 +258,24 @@ struct VLensNewSubjectSheet: View {
             Picker(L("种类"), selection: $kind) {
                 ForEach(["human", "agent", "application", "plugin", "project"], id: \.self) { Text($0).tag($0) }
             }
-            Text(L("认证类别是 local-ed25519-attest，不是 Native V-ID。"))
+            Picker(L("隔离分类"), selection: $isolation) {
+                Text(L("普通 ordinary")).tag("")
+                Text("aurum_vita").tag("aurum_vita")
+            }
+            Text(L("认证类别是 local-ed25519-attest，不是 Native V-ID。AURUM VITA 隔离以 isolation=aurum_vita 标记为准，不依赖显示名。"))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button(L("取消")) { isPresented = false }
                 Button(L("注册")) {
-                    engine.call("register_subject", args: ["kind": kind, "display": display])
+                    engine.call("register_subject", args: ["kind": kind, "display": display, "isolation": isolation])
                     isPresented = false
                 }
                 .disabled(display.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(20)
-        .frame(width: 420)
+        .frame(width: 460)
     }
 }
 
@@ -434,10 +439,16 @@ struct CongressSubjectsPane: View {
                     ForEach(Array(principals.enumerated()), id: \.offset) { _, row in
                         VLensCard(title: CongressJSON.string(row["display"]), subtitle: CongressJSON.string(row["kind"])) {
                             Text(CongressJSON.string(row["entity_id"])).font(.caption).textSelection(.enabled)
-                            Text("auth=\(CongressJSON.string(row["auth_class"])) native_vid=false")
+                            Text("auth=\(CongressJSON.string(row["auth_class"])) native_vid=false isolation=\(CongressJSON.string(row["isolation"]).isEmpty ? "ordinary" : CongressJSON.string(row["isolation"]))")
                                 .font(.caption).foregroundStyle(.secondary)
                             HStack {
                                 Button(L("设为操作者")) { engine.call("set_operator", args: ["entity_id": CongressJSON.string(row["entity_id"])]) }
+                                Button(L("标记 AURUM 隔离")) {
+                                    engine.call("classify_isolation", args: [
+                                        "entity_id": CongressJSON.string(row["entity_id"]),
+                                        "isolation": "aurum_vita",
+                                    ])
+                                }
                                 Button(L("加入当前会议")) {
                                     engine.call("join_congress", args: ["congress_id": engine.selectedCongressID, "entity_id": CongressJSON.string(row["entity_id"])])
                                 }

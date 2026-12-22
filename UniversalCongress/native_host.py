@@ -31,6 +31,21 @@ PIN_PATH = Path(__file__).resolve().parent / "PIN.json"
 HOST_PROTOCOL = "vlens-uc-host-1"
 
 
+def _require_explicit_bool(args: dict[str, Any], key: str) -> bool:
+    if key not in args:
+        raise CongressError("GATE", f"{key} must be an explicit decision")
+    value = args[key]
+    if not isinstance(value, bool):
+        raise CongressError("GATE", f"{key} must be an explicit boolean decision")
+    return value
+
+
+def _require_present(args: dict[str, Any], key: str, message: str) -> Any:
+    if key not in args or args[key] in (None, "", [], {}):
+        raise CongressError("GATE", message)
+    return args[key]
+
+
 def default_store_root() -> Path:
     env = os.environ.get("VLENS_CONGRESS_ROOT")
     if env:
@@ -389,7 +404,7 @@ class NativeCongressHost:
                 "rights_bits": RIGHTS,
             },
             "probes": self.probes(),
-            "phase5": self.phase5.snapshot(),
+            "phase5": self._phase5_snapshot(),
             "unimplemented": [
                 {"id": "phase5", "status": PHASE5_STATUS, "detail": "local candidate: COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN; not production"},
                 {"id": "phase6", "status": "NOT_STARTED", "detail": "COGNITIO PLURALIS / decision review / shared cognition"},
@@ -422,11 +437,19 @@ class NativeCongressHost:
                 args["display"],
                 scopes=tuple(args.get("scopes") or ("participate", "task")),
                 budget_units=int(args.get("budget_units") or 10),
+                isolation=str(args.get("isolation") or ""),
             )
             if self.operator_id is None and kind == SubjectKind.HUMAN:
                 self.operator_id = rec["entity_id"]
             self.persist()
             return rec
+        if op == "classify_isolation":
+            eid = args["entity_id"]
+            if eid not in self.hub.ids.principals:
+                raise CongressError("NOT_FOUND", "principal")
+            principal = self.hub.ids.classify_isolation(eid, str(args.get("isolation") or ""))
+            self.persist()
+            return principal.public_record()
         if op == "set_operator":
             eid = args["entity_id"]
             if eid not in self.hub.ids.principals:
@@ -702,14 +725,18 @@ class NativeCongressHost:
             return out
         if op == "phase5_compose":
             members = list(args.get("members") or [])
+            declared = list(_require_present(args, "declared_capabilities", "declared_capabilities must be chosen explicitly"))
+            delegations = dict(_require_present(args, "member_delegations", "member_delegations must be chosen explicitly"))
+            if "budget_reserved" not in args:
+                raise CongressError("GATE", "budget_reserved must be chosen explicitly")
             out = self.phase5.compose(
                 members=members,
                 kind=args.get("kind") or "task",
                 mission=args["mission"],
                 representative=args.get("representative") or (members[0] if members else self._require_operator()),
-                declared_capabilities=list(args.get("declared_capabilities") or ["review"]),
-                member_delegations=dict(args.get("member_delegations") or {m: ["review"] for m in members}),
-                budget_reserved=int(args.get("budget_reserved") or 0),
+                declared_capabilities=declared,
+                member_delegations=delegations,
+                budget_reserved=int(args["budget_reserved"]),
                 domain_id=args.get("domain_id") or "",
                 parent_composite_id=args.get("parent_composite_id"),
                 congress_id=args.get("congress_id") or self.selected_congress,
@@ -721,9 +748,9 @@ class NativeCongressHost:
                 args["composite_id"],
                 args.get("actor") or self._require_operator(),
                 args["capability"],
-                owner_grant=bool(args.get("owner_grant", False)),
-                domain_allows=bool(args.get("domain_allows", True)),
-                runtime_allows=bool(args.get("runtime_allows", True)),
+                owner_grant=_require_explicit_bool(args, "owner_grant"),
+                domain_allows=_require_explicit_bool(args, "domain_allows"),
+                runtime_allows=_require_explicit_bool(args, "runtime_allows"),
                 congress_id=args.get("congress_id") or self.selected_congress,
                 cost=int(args.get("cost") or 0),
             )
@@ -733,17 +760,32 @@ class NativeCongressHost:
             out = self.phase5.separate_composite(
                 args["composite_id"],
                 args.get("actor") or self._require_operator(),
-                settle_budget=bool(args.get("settle_budget", True)),
+                settle_budget=_require_explicit_bool(args, "settle_budget"),
                 congress_id=args.get("congress_id") or self.selected_congress,
             )
             self.persist()
             return out
+        if op == "phase5_separation_blockers":
+            return {"composite_id": args["composite_id"], "blockers": self.phase5.separation_blockers(args["composite_id"])}
+        if op == "phase5_composite_task":
+            if args.get("action") == "complete":
+                self.phase5.complete_composite_task(args["composite_id"], args["task_id"])
+            else:
+                self.phase5.add_composite_task(args["composite_id"], args["task_id"])
+            self.persist()
+            return {"composite_id": args["composite_id"], "blockers": self.phase5.separation_blockers(args["composite_id"])}
+        if op == "phase5_composite_obligation":
+            self.phase5.add_composite_obligation(args["composite_id"], args["obligation"])
+            self.persist()
+            return {"composite_id": args["composite_id"], "blockers": self.phase5.separation_blockers(args["composite_id"])}
         if op == "phase5_succession_propose":
+            mode = str(_require_present(args, "mode", "succession mode must be chosen explicitly"))
+            items = list(_require_present(args, "items", "authorized succession items must be chosen explicitly"))
             out = self.phase5.propose_succession(
-                mode=args.get("mode") or "partial",
+                mode=mode,
                 sources=list(args.get("sources") or []),
                 targets=list(args.get("targets") or []),
-                items=list(args.get("items") or ["mission"]),
+                items=items,
                 proposer=args.get("proposer") or self._require_operator(),
                 congress_id=args.get("congress_id") or self.selected_congress,
                 same_subject_runtime_change=bool(args.get("same_subject_runtime_change", False)),
@@ -754,14 +796,24 @@ class NativeCongressHost:
             case_id = args["case_id"]
             step = args["step"]
             if step == "provenance":
-                out = self.phase5.verify_succession_provenance(case_id, rights_ok=bool(args.get("rights_ok", True)), conflict=bool(args.get("conflict", False)))
+                out = self.phase5.verify_succession_provenance(
+                    case_id,
+                    rights_ok=_require_explicit_bool(args, "rights_ok"),
+                    conflict=_require_explicit_bool(args, "conflict") if "conflict" in args else False,
+                )
             elif step == "approve":
                 out = self.phase5.approve_succession(case_id, args.get("actor") or self._require_operator())
             elif step == "accept":
+                if "actor" not in args:
+                    raise CongressError("GATE", "acceptance actor must be chosen explicitly")
                 out = self.phase5.accept_succession(case_id, args["actor"])
             elif step == "isolate":
+                if "payload" not in args:
+                    raise CongressError("GATE", "isolated handoff payload must be supplied explicitly")
                 out = self.phase5.isolate_handoff(case_id, dict(args.get("payload") or {}))
             elif step == "verify":
+                if "verifier" not in args:
+                    raise CongressError("GATE", "independent verifier must be chosen explicitly")
                 out = self.phase5.verify_handoff(case_id, args["verifier"])
             elif step == "switch":
                 out = self.phase5.switch_succession(case_id)
@@ -774,6 +826,8 @@ class NativeCongressHost:
             self.persist()
             return out
         if op == "phase5_genesis_propose":
+            if "budget_reserved" not in args:
+                raise CongressError("GATE", "genesis budget_reserved must be chosen explicitly")
             out = self.phase5.propose_genesis(
                 congress_id=args.get("congress_id") or self.selected_congress or "",
                 proposer=args.get("proposer") or self._require_operator(),
@@ -781,7 +835,7 @@ class NativeCongressHost:
                 display=args["display"],
                 relation=args.get("relation") or "delegated",
                 parent_delegation=list(args.get("parent_delegation") or ["participate"]),
-                budget_reserved=int(args.get("budget_reserved") or 0),
+                budget_reserved=int(args["budget_reserved"]),
                 parent_genesis_id=args.get("parent_genesis_id"),
             )
             self.persist()
@@ -790,9 +844,15 @@ class NativeCongressHost:
             case_id = args["case_id"]
             step = args["step"]
             if step == "approve":
-                out = self.phase5.approve_genesis(case_id, args.get("admin") or self._require_operator(), constitution_allows=bool(args.get("constitution_allows", True)))
+                out = self.phase5.approve_genesis(
+                    case_id,
+                    args.get("admin") or self._require_operator(),
+                    constitution_allows=_require_explicit_bool(args, "constitution_allows"),
+                )
             elif step == "reserve":
-                out = self.phase5.reserve_genesis_budget(case_id, available=int(args.get("available") or 0))
+                if "available" not in args:
+                    raise CongressError("GATE", "available budget must be entered explicitly")
+                out = self.phase5.reserve_genesis_budget(case_id, available=int(args["available"]))
             elif step == "register":
                 case = self.phase5.geneses[case_id]
                 kind_map = {
@@ -819,17 +879,22 @@ class NativeCongressHost:
                     entity_id = rec["entity_id"]
                 out = self.phase5.register_genesis_identity(case_id, entity_id)
             elif step == "certify":
+                if "verifier" not in args:
+                    raise CongressError("GATE", "capability certifier must be chosen explicitly")
                 out = self.phase5.certify_genesis_capability(case_id, args["verifier"])
             else:
                 raise CongressError("STEP", step)
             self.persist()
             return out
         if op == "phase5_certamen_publish":
+            domain_id = str(_require_present(args, "domain_id", "competition domain_id must be chosen explicitly"))
+            if "budget_reserved" not in args:
+                raise CongressError("GATE", "competition budget_reserved must be chosen explicitly")
             out = self.phase5.publish_competition(
-                domain_id=args.get("domain_id") or "dom_local",
+                domain_id=domain_id,
                 publisher=args.get("publisher") or self._require_operator(),
                 requirement=args["requirement"],
-                budget_reserved=int(args.get("budget_reserved") or 0),
+                budget_reserved=int(args["budget_reserved"]),
                 congress_id=args.get("congress_id") or self.selected_congress,
             )
             self.persist()
@@ -838,12 +903,16 @@ class NativeCongressHost:
             from .phase5 import _sha
 
             body = args["body"]
+            if "submitter" not in args:
+                raise CongressError("GATE", "proposal submitter must be chosen explicitly")
+            competition = self.phase5.competitions[args["competition_id"]]
+            domain_id = str(args.get("domain_id") or competition.domain_id)
             out = self.phase5.submit_proposal(
                 args["competition_id"],
-                submitter=args.get("submitter") or self._require_operator(),
+                submitter=args["submitter"],
                 body=body,
                 evidence_sha256=args.get("evidence_sha256") or _sha(body),
-                domain_id=args.get("domain_id") or self.phase5.competitions[args["competition_id"]].domain_id,
+                domain_id=domain_id,
                 congress_id=args.get("congress_id"),
                 delegated_members=list(args.get("delegated_members") or []) or None,
                 shared_private=bool(args.get("shared_private", False)),
@@ -854,20 +923,66 @@ class NativeCongressHost:
             cid = args["competition_id"]
             step = args["step"]
             if step == "gates":
-                out = self.phase5.run_safety_gates(cid, safety_ok=bool(args.get("safety_ok", False)), regression_ok=bool(args.get("regression_ok", False)))
+                out = self.phase5.run_safety_gates(
+                    cid,
+                    safety_ok=_require_explicit_bool(args, "safety_ok"),
+                    regression_ok=_require_explicit_bool(args, "regression_ok"),
+                )
             elif step == "score":
-                out = self.phase5.score_proposal(cid, args["proposal_id"], float(args.get("score") or 0))
+                if "score" not in args:
+                    raise CongressError("GATE", "score must be entered explicitly")
+                out = self.phase5.score_proposal(cid, args["proposal_id"], float(args["score"]))
             elif step == "select":
                 out = self.phase5.select_proposal(cid, args.get("selector") or self._require_operator(), args["proposal_id"])
             elif step == "review":
                 out = self.phase5.review_proposal(cid, args.get("reviewer") or self._require_operator(), args["proposal_id"], args.get("note") or "")
             elif step == "accept":
-                out = self.phase5.accept_qualified(cid, args["verifier"], list(args.get("proposal_ids") or []), fuse=bool(args.get("fuse", False)))
+                if "verifier" not in args:
+                    raise CongressError("GATE", "independent acceptor must be chosen explicitly")
+                out = self.phase5.accept_qualified(
+                    cid,
+                    args["verifier"],
+                    list(args.get("proposal_ids") or []),
+                    fuse=_require_explicit_bool(args, "fuse") if "fuse" in args else False,
+                )
             else:
                 raise CongressError("STEP", step)
             self.persist()
             return out
         raise CongressError("UNKNOWN_OP", op)
+
+    def _phase5_snapshot(self) -> dict[str, Any]:
+        snap = self.phase5.snapshot()
+        composites = {}
+        for cid, row in (snap.get("composites") or {}).items():
+            enriched = dict(row)
+            try:
+                enriched["separation_blockers"] = self.phase5.separation_blockers(cid)
+            except CongressError:
+                enriched["separation_blockers"] = []
+            composites[cid] = enriched
+        successions = {}
+        for sid, row in (snap.get("successions") or {}).items():
+            enriched = dict(row)
+            enriched["blockers"] = self.phase5.succession_blockers(sid)
+            successions[sid] = enriched
+        geneses = {}
+        for gid, row in (snap.get("geneses") or {}).items():
+            enriched = dict(row)
+            enriched["blockers"] = self.phase5.genesis_blockers(gid)
+            enriched["non_inheritance"] = {
+                "membership": False,
+                "keys": False,
+                "memory": False,
+                "permissions": False,
+                "balance": False,
+                "credit": False,
+            }
+            geneses[gid] = enriched
+        snap["composites"] = composites
+        snap["successions"] = successions
+        snap["geneses"] = geneses
+        return snap
 
 
 def _error_payload(exc: Exception) -> dict[str, Any]:

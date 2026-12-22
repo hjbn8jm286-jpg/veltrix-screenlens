@@ -107,8 +107,9 @@ class PersonaCongressHub:
         display: str,
         scopes: tuple[str, ...] = ("participate", "task"),
         budget_units: int = 10,
+        isolation: str = "",
     ) -> dict[str, Any]:
-        p = self.ids.register(kind, display, scopes=scopes, budget_units=budget_units)
+        p = self.ids.register(kind, display, scopes=scopes, budget_units=budget_units, isolation=isolation)
         self._ev("register_subject", p.public_record())
         return p.public_record()
 
@@ -522,6 +523,7 @@ class PersonaCongressHub:
                     budget_units=data.get("budget_units", 0),
                     context_id=data["context_id"],
                     mailbox=data["mailbox"],
+                    isolation=str(data.get("isolation") or ""),
                 )
                 hub.ids.principals[p.entity_id] = p
         store_map = index.get("store_map") or {}

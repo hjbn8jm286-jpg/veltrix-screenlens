@@ -124,6 +124,25 @@ class TestPhase5(unittest.TestCase):
             self._compose(members=[self.agent_a.entity_id, aurum.entity_id], representative=self.agent_a.entity_id)
         self.assertEqual(ctx.exception.code, "AURUM")
 
+    def test_aurum_ordinary_name_blocked_by_isolation_marker(self) -> None:
+        marked = self.ids.register(SubjectKind.AGENT, "ordinary-peer", isolation="aurum_vita")
+        self.assertEqual(marked.display, "ordinary-peer")
+        self.assertEqual(marked.isolation, "aurum_vita")
+        self.assertNotIn("aurum", marked.entity_id.lower())
+        self.assertNotIn("vita", marked.entity_id.lower())
+        with self.assertRaises(CongressError) as ctx:
+            self._compose(members=[self.agent_a.entity_id, marked.entity_id], representative=self.agent_a.entity_id)
+        self.assertEqual(ctx.exception.code, "AURUM")
+        with self.assertRaises(CongressError) as ctx:
+            self.engine.propose_succession(
+                mode="partial",
+                sources=[marked.entity_id],
+                targets=[self.agent_b.entity_id],
+                items=["mission"],
+                proposer=self.human.entity_id,
+            )
+        self.assertEqual(ctx.exception.code, "AURUM")
+
     def test_succession_happy_path_and_rollback(self) -> None:
         case = self.engine.propose_succession(
             mode="partial",

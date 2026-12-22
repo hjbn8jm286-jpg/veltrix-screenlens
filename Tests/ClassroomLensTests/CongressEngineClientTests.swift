@@ -28,6 +28,26 @@ final class CongressEngineClientTests: XCTestCase {
         XCTAssertFalse(path.contains("Application Support/V-Lens"))
     }
 
+    func testPhase5UIDoesNotHardcodeApprovals() throws {
+        let root = try CongressEngineClient.findPackageRoot()
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/ClassroomLens/VLensPhase5Views.swift"), encoding: .utf8)
+        for needle in [
+            "\"owner_grant\": true",
+            "\"settle_budget\": true",
+            "\"rights_ok\": true",
+            "\"constitution_allows\": true",
+            "\"safety_ok\": true",
+            "\"regression_ok\": true",
+            "\"domain_id\": \"dom_local\"",
+        ] {
+            XCTAssertFalse(source.contains(needle), needle)
+        }
+        XCTAssertTrue(source.contains("owner_grant\": ownerGrant"))
+        XCTAssertTrue(source.contains("rights_ok\": rightsOK"))
+        XCTAssertTrue(source.contains("constitution_allows\": constitutionAllows"))
+        XCTAssertTrue(source.contains("safety_ok\": safetyOK"))
+    }
+
     func testPackageRootFindsVendoredEngine() throws {
         let root = try CongressEngineClient.findPackageRoot()
         let host = root.appendingPathComponent("UniversalCongress/native_host.py")

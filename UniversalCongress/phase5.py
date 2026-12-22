@@ -20,6 +20,7 @@ PHASE5_STATUS = "candidate_local"
 MAX_COMPOSITE_DEPTH = 3
 MAX_GENESIS_DEPTH = 3
 AURUM_MARKERS = ("aurum", "vita", "aurum_vita")
+AURUM_ISOLATION = "aurum_vita"
 FORBIDDEN_SUCCESSION_ITEMS = {
     "private_key",
     "credential",
@@ -192,11 +193,88 @@ class Phase5Engine:
         self.audit.append({"ts": time.time(), "kind": event, "detail": detail})
 
     def _subject_aurum(self, entity_id: str) -> bool:
+        principal = self.principals.get(entity_id)
+        isolation = str(getattr(principal, "isolation", "") or "") if principal is not None else ""
+        if isolation == AURUM_ISOLATION:
+            return True
+        # Secondary heuristic only. Ordinary-named AURUM subjects must carry isolation=aurum_vita.
         if _looks_aurum(entity_id):
             return True
-        principal = self.principals.get(entity_id)
         display = getattr(principal, "display", "") if principal is not None else ""
         return _looks_aurum(str(display))
+
+    def separation_blockers(self, composite_id: str) -> list[dict[str, Any]]:
+        comp = self.composites.get(composite_id)
+        if not comp:
+            raise CongressError("NOT_FOUND", "composite")
+        blockers: list[dict[str, Any]] = []
+        if comp.status != "active":
+            blockers.append({"code": "STATE", "detail": f"composite is {comp.status}"})
+        if comp.unfinished_tasks:
+            blockers.append({"code": "TASKS", "detail": list(comp.unfinished_tasks)})
+        if comp.obligations:
+            blockers.append({"code": "OBLIGATION", "detail": list(comp.obligations)})
+        if any(not row.get("attribution") for row in comp.outputs):
+            blockers.append({"code": "ATTRIBUTION", "detail": "output attribution incomplete"})
+        active_grants = [
+            gid
+            for gid in comp.grants
+            if gid in self.capability_grants and not self.capability_grants[gid].revoked
+        ]
+        if active_grants:
+            blockers.append(
+                {
+                    "code": "REVOCATION",
+                    "detail": "composite grants stay active until separation revokes them",
+                    "grants": active_grants,
+                }
+            )
+        leftover = comp.budget_reserved - comp.budget_spent
+        blockers.append(
+            {
+                "code": "SETTLE",
+                "detail": f"budget remainder {leftover} requires an explicit settlement decision",
+                "remainder": leftover,
+            }
+        )
+        return blockers
+
+    def succession_blockers(self, case_id: str) -> list[str]:
+        case = self.successions[case_id]
+        reasons: list[str] = []
+        if case.status == "conflict":
+            reasons.append("provenance conflict blocks the case")
+        if case.status == "proposed":
+            reasons.append("explicit provenance/rights decision required")
+        if case.status == "verified_provenance":
+            reasons.append("approval required")
+        needed = set(case.sources + case.targets) - set(case.acceptances)
+        if case.status in {"approved", "verified_provenance"} and needed:
+            reasons.append("mutual acceptance missing: " + ", ".join(sorted(needed)))
+        if case.status == "accepted":
+            reasons.append("isolated handoff payload limited to authorized items required")
+        if case.status == "isolated" and not case.verified:
+            reasons.append("independent verifier who is not a party required")
+        if case.status == "verified_handoff":
+            reasons.append("switch required")
+        if case.status == "switched" and not case.revoked_old:
+            reasons.append("revoke old grants required")
+        if case.status == "rolled_back":
+            reasons.append("case rolled back")
+        return reasons
+
+    def genesis_blockers(self, case_id: str) -> list[str]:
+        case = self.geneses[case_id]
+        reasons: list[str] = []
+        if not case.approved:
+            reasons.append("explicit constitution decision required")
+        elif case.status == "approved":
+            reasons.append("budget reservation against a real available amount required")
+        elif case.status == "budget_reserved":
+            reasons.append("independent identity registration required")
+        elif case.status == "identity_registered" and not case.capability_certified:
+            reasons.append("separate capability certification by a non-proposer required")
+        return reasons
 
     def _principal(self, entity_id: str) -> Any:
         p = self.principals.get(entity_id)
@@ -224,6 +302,11 @@ class Phase5Engine:
             "production_clearance": False,
             "live_market": 0,
             "native_vid": False,
+            "aurum_isolation": {
+                "marker": "principal.isolation == aurum_vita",
+                "name_heuristic": "secondary display/id substring aurum|vita",
+                "ordinary_name_requires_marker": True,
+            },
         }
 
     def persist(self) -> Path:
@@ -236,16 +319,20 @@ class Phase5Engine:
         if not path.is_file():
             return
         data = json.loads(path.read_text(encoding="utf-8"))
+        def _fields(cls, raw: dict[str, Any]) -> dict[str, Any]:
+            allowed = set(cls.__dataclass_fields__)
+            return {k: v for k, v in raw.items() if k in allowed}
+
         for cid, raw in (data.get("composites") or {}).items():
-            self.composites[cid] = CompositeSubject(**raw)
+            self.composites[cid] = CompositeSubject(**_fields(CompositeSubject, raw))
         for sid, raw in (data.get("successions") or {}).items():
-            self.successions[sid] = SuccessionCase(**raw)
+            self.successions[sid] = SuccessionCase(**_fields(SuccessionCase, raw))
         for gid, raw in (data.get("geneses") or {}).items():
-            self.geneses[gid] = GenesisCase(**raw)
+            self.geneses[gid] = GenesisCase(**_fields(GenesisCase, raw))
         for kid, raw in (data.get("competitions") or {}).items():
-            self.competitions[kid] = Competition(**raw)
+            self.competitions[kid] = Competition(**_fields(Competition, raw))
         for gid, raw in (data.get("capability_grants") or {}).items():
-            self.capability_grants[gid] = CapabilityGrant(**raw)
+            self.capability_grants[gid] = CapabilityGrant(**_fields(CapabilityGrant, raw))
         self.audit = list(data.get("audit_tail") or [])
         self.lineage = list(data.get("lineage") or [])
 
@@ -678,7 +765,7 @@ class Phase5Engine:
         if relation not in GENESIS_RELATIONS:
             raise CongressError("RELATION", relation)
         self._principal(proposer)
-        if _looks_aurum(display) or _looks_aurum(kind):
+        if self._subject_aurum(proposer) or _looks_aurum(display) or _looks_aurum(kind):
             raise CongressError("AURUM", "AURUM VITA isolation: genesis refused")
         if "admin" in parent_delegation or "*" in parent_delegation:
             raise CongressError("ESCALATION", "genesis cannot request admin/wildcard parent powers")
@@ -790,7 +877,7 @@ class Phase5Engine:
     ) -> dict[str, Any]:
         self._require_thawed(congress_id)
         self._principal(publisher)
-        if _looks_aurum(domain_id) or _looks_aurum(requirement):
+        if self._subject_aurum(publisher) or _looks_aurum(domain_id) or _looks_aurum(requirement):
             raise CongressError("AURUM", "AURUM VITA isolation: competition refused")
         comp = Competition(
             competition_id=_id("crt"),
@@ -819,6 +906,8 @@ class Phase5Engine:
         self._require_thawed(congress_id)
         comp = self.competitions[competition_id]
         self._principal(submitter)
+        if self._subject_aurum(submitter):
+            raise CongressError("AURUM", "AURUM VITA isolation: competition submit refused")
         if domain_id != comp.domain_id:
             raise CongressError("DOMAIN", "cross-domain proposal leak refused")
         if shared_private:

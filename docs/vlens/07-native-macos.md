@@ -34,6 +34,8 @@
 - SPECTRUM：文件主体记录、grant、按主体打开信封、未授权拒绝
 - PROMETHEUS：决议 → 契约 → 本地确定性交付 → 独立哈希核验 → 回写
 - Phase 5 本机候选：COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN，含权限并集拒绝、私钥不复制、冻结不可绕过、AURUM 隔离、竞争域隔离
+- Phase 5 界面走真实门禁：COMPOSITIO 由用户选择声明能力、成员委托、owner_grant 与 settle_budget，并展示分离阻断；SUCCESSIO 由用户选择模式与授权条目，rights_ok 必须显式给出；GENESIS 的 constitution_allows 与可用预算必须显式给出；CERTAMEN 的 safety_ok / regression_ok 必须显式给出且可以失败。宿主在缺省这些字段时返回 GATE，不会默认放行。
+- AURUM VITA 隔离以主体分类 `isolation=aurum_vita` 为准。显示名或 ID 含 aurum/vita 仍作为次级启发式拦截。普通显示名的 AURUM 主体必须带该标记才会被硬拦截。
 
 ## 诚实边界
 
@@ -56,4 +58,5 @@ P1a 原生协作入口（三类身份接入既有媒体房间事件）仍未按 
 2. 接通真实 V-ID 前继续拒绝把字符串当身份。
 3. Phase 6（多元认知、决策复审、授权共享认知）仍未开始。
 4. 再把 UNIVERSAL CONGRESS 会议与既有 LiveKit 媒体房间做显式关联。
-5. Phase 5 目前是本机候选，不是生产放行，也不是 Native V-ID / Formal Prisma / 连续 VTX 账本。
+5. Phase 5 目前是本机候选，不是生产放行，也不是 Native V-ID / Formal Prisma / 连续 VTX 账本。界面已改为用户驱动的门禁流程，但仍不是生产验收。
+6. 若主体没有 `isolation=aurum_vita` 标记，仅靠显示名启发式不能覆盖普通命名的 AURUM/VITA 主体。
