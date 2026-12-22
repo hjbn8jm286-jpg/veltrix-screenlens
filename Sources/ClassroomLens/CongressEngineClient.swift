@@ -4,6 +4,7 @@ import Combine
 /// Live client for the vendored UNIVERSAL CONGRESS Python engine.
 /// Snapshots come only from the host process; the UI never invents congress rows.
 final class CongressEngineClient: ObservableObject {
+    static let shared = CongressEngineClient()
     @Published private(set) var snapshot: [String: Any] = [:]
     @Published private(set) var lastError: String = ""
     @Published private(set) var engineReady = false

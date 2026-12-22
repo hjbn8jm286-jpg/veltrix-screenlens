@@ -41,9 +41,9 @@
 
 - `production_clearance=false`
 - `live_market=0`
-- `native_vid=false`（仅 `local-ed25519-attest`）。本机已实现 Ed25519 护照签发、验签和撤销，但这不是 Native V-ID 服务。剩余外部条件是可调用的 Native V-ID 认证服务。
-- `media_multi_track=PARTIAL`：宿主已有独立 audio/video/screen 轨道登记、同时发布、静音和停止，但尚未与 LiveKit 会议会话同步。
-- `bridge_cross_system=BLOCKED`：仓库内已有 loopback 协议、权利检查和 AURUM 隔离测试；本机没有已验证的外部节点，因此不把 loopback 标成跨系统成功。
+- `native_vid=false`，除非配置了可到达且自称为 Native V-ID 的 HTTP 端点。未配置时回退 `local-ed25519-attest`。本机护照可签发、验签和撤销，主体页显示护照 ID 与 valid/revoked。
+- `media_multi_track=PARTIAL`：LiveKit 风格的 publish / mute / unmute / stop / disconnect 已同步进宿主轨道登记，并有 Swift 与 Python 测试。本机没有完成 live SFU 房间验证，因此不升为完整多轨验收。
+- `bridge_cross_system=BLOCKED`：已有 loopback 与两进程 HTTP 对端传输、签名信封、权利检查和 AURUM 隔离。本地测试对端不记为跨系统放行。
 - Phase 5 已作为本机候选启动：`phase5_started=true`，`phase5_status=candidate_local`
 - 媒体多轨 `PARTIAL`
 - Bridge 跨系统 `BLOCKED`

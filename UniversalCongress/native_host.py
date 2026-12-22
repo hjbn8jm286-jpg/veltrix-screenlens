@@ -17,7 +17,8 @@ from typing import Any, Optional
 from . import LIVE_MARKET, PRODUCTION_CLEARANCE
 from .adapters.bridge_exec import probe_bridge
 from .adapters.meeting_service import MeetingServiceAdapter
-from .adapters.cross_bridge import LoopbackBridge
+from .adapters.cross_bridge import LoopbackBridge, PeerClient, probe_peer_transport
+from .adapters.native_vid import NativeVIDClient, configured_endpoint
 from .adapters.prisma_formal import diagnose_formal_prisma, discover_prisma_root
 from .local_passport import LocalPassportStore
 from .media_tracks import MediaTrackRegistry
@@ -93,6 +94,7 @@ class NativeCongressHost:
         self.passports = LocalPassportStore(self.root / "passports", self.hub.ids)
         self.media_tracks = MediaTrackRegistry(self.root / "media_tracks")
         self.loopback = LoopbackBridge()
+        self.native_vid = NativeVIDClient(configured_endpoint(self.root))
         self.operator_id: Optional[str] = None
         self.selected_congress: Optional[str] = None
         self._load_session()
@@ -238,18 +240,20 @@ class NativeCongressHost:
         self._save_session()
 
     def flags(self) -> dict[str, Any]:
+        vid = self.native_vid.probe()
+        peer = probe_peer_transport()
         return {
             "production_clearance": bool(PRODUCTION_CLEARANCE),
             "live_market": int(LIVE_MARKET),
-            "native_vid": False,
-            "auth_class": AUTH_CLASS,
-            "auth_not": AUTH_NOT,
+            "native_vid": bool(vid.get("native_vid")),
+            "auth_class": vid.get("auth_class") or AUTH_CLASS,
+            "auth_not": AUTH_NOT if not vid.get("native_vid") else "",
             "local_passport": "local-ed25519-attest",
             "phase5_started": True,
             "phase5_status": PHASE5_STATUS,
             "media_multi_track": "PARTIAL",
-            "bridge_cross_system": "BLOCKED",
-            "native_vid_remaining": "Native V-ID authentication service is not present",
+            "bridge_cross_system": peer.get("cross_system_execution") or "BLOCKED",
+            "native_vid_remaining": vid.get("remaining") or "",
             "formal_veritas": False,
             "prisma_compat_marker": "PRISMA_COMPAT_ADAPTER_NOT_FORMAL_INTEGRATION",
             "host_protocol": HOST_PROTOCOL,
@@ -262,6 +266,8 @@ class NativeCongressHost:
         vhub_journal_hint = Path.home() / "Veltrix-Workspace"
         bridge = probe_bridge()
         bridge["loopback"] = self.loopback.status()
+        bridge["peer_transport"] = probe_peer_transport()
+        vid = self.native_vid.probe()
         return {
             "meeting_service": {
                 "ok": bool(meeting.get("ok")),
@@ -275,6 +281,7 @@ class NativeCongressHost:
                 "note": "PROMETHEUS local loop can record a VHub-labelled journal; Hub MCP authority is not claimed unless separately wired.",
             },
             "bridge": bridge,
+            "native_vid": vid,
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -400,11 +407,11 @@ class NativeCongressHost:
             "unimplemented": [
                 {"id": "phase5", "status": PHASE5_STATUS, "detail": "local candidate: COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN; not production"},
                 {"id": "phase6", "status": "NOT_STARTED", "detail": "COGNITIO PLURALIS / decision review / shared cognition"},
-                {"id": "native_vid", "status": "false", "detail": "local-ed25519-attest only"},
+                {"id": "native_vid", "status": "true" if self.flags()["native_vid"] else "false", "detail": self.flags().get("native_vid_remaining") or "configured Native V-ID endpoint"},
                 {"id": "composite_subject", "status": "candidate_local", "detail": "Phase 5 COMPOSITIO records; Phase 2 kind register still refuses bare composite"},
                 {"id": "phase2_file_kind", "status": KIND_STATUS[SubjectKind.FILE].value, "detail": "SPECTRUM file subjects are a separate Phase 3 record"},
-                {"id": "media_multi_track", "status": "PARTIAL"},
-                {"id": "bridge_cross_system", "status": "BLOCKED"},
+                {"id": "media_multi_track", "status": "PARTIAL", "detail": self.media_tracks.diagnostics().get("remaining_gap")},
+                {"id": "bridge_cross_system", "status": self.flags()["bridge_cross_system"]},
                 {"id": "production_clearance", "status": "false"},
             ],
             "empty": not self.hub.congresses and not self.hub.ids.principals,
@@ -967,6 +974,35 @@ class NativeCongressHost:
             )
         if op == "media_track_state":
             return self.media_tracks.set_state(args["track_id"], args["state"])
+        if op == "media_track_sync":
+            return self.media_tracks.sync_event(args)
+        if op == "native_vid_challenge":
+            return self.native_vid.challenge(args.get("entity_id") or self._require_operator())
+        if op == "native_vid_attest":
+            return self.native_vid.attest(args["entity_id"], args["challenge"], args["signature_b64"])
+        if op == "native_vid_verify":
+            return self.native_vid.verify(args["token"])
+        if op == "native_vid_revoke":
+            return self.native_vid.revoke(args["token"])
+        if op == "bridge_peer_dispatch":
+            url = (args.get("url") or "").strip()
+            if not url:
+                raise CongressError("PEER", "peer url required")
+            client = PeerClient(
+                url,
+                peer_id=args.get("source") or self._require_operator(),
+                secret=args.get("secret") or "",
+                isolation=args.get("source_isolation") or "",
+            )
+            return client.dispatch(
+                source=args.get("source") or self._require_operator(),
+                target=args.get("target") or "peer",
+                action=args.get("action") or "echo",
+                payload=dict(args.get("payload") or {}),
+                rights_ok=bool(args.get("rights_ok")) if "rights_ok" in args else False,
+                source_isolation=args.get("source_isolation") or "",
+                target_isolation=args.get("target_isolation") or "",
+            )
         if op == "bridge_loopback_dispatch":
             source = args.get("source") or self._require_operator()
             target = args["target"]

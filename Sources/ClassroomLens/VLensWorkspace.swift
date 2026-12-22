@@ -35,7 +35,7 @@ enum VLensPane: String, CaseIterable, Identifiable, Hashable {
 }
 
 struct VLensWorkspace: View {
-    @StateObject private var engine = CongressEngineClient()
+    @ObservedObject private var engine = CongressEngineClient.shared
     @State private var pane: VLensPane? = .overview
     @AppStorage("classroom.language") private var appLanguage = "zh-Hans"
     @State private var showCongressSheet = false
@@ -197,7 +197,11 @@ struct CongressOverviewPane: View {
                         probeLine("production_clearance", CongressJSON.bool(flags["production_clearance"]) ? "true" : "false")
                         probeLine("live_market", CongressJSON.string(flags["live_market"]))
                         probeLine("native_vid", CongressJSON.bool(flags["native_vid"]) ? "true" : "false")
+                        probeLine("Native V-ID", CongressJSON.bool(CongressJSON.dict(probes["native_vid"])["reachable"]) ? "reachable" : "absent")
                         probeLine("media_multi_track", CongressJSON.string(flags["media_multi_track"]))
+                        probeLine("LiveKit sync events", CongressJSON.string(CongressJSON.dict(snap["media_tracks"])["livekit_events"]))
+                        probeLine("media remaining", CongressJSON.string(CongressJSON.dict(snap["media_tracks"])["remaining_gap"]))
+                        probeLine("Bridge peer", CongressJSON.bool(CongressJSON.dict(CongressJSON.dict(probes["bridge"])["peer_transport"])["connected"]) ? "connected" : "absent")
                         probeLine("engine_commit", CongressJSON.string(CongressJSON.dict(flags["engine_pin"])["commit"]))
                     }
                     .padding(.top, 8)
@@ -445,6 +449,7 @@ struct CongressSubjectsPane: View {
                             Text(CongressJSON.string(row["entity_id"])).font(.caption).textSelection(.enabled)
                             Text("auth=\(CongressJSON.string(row["auth_class"])) native_vid=false isolation=\(CongressJSON.string(row["isolation"]).isEmpty ? "ordinary" : CongressJSON.string(row["isolation"]))")
                                 .font(.caption).foregroundStyle(.secondary)
+                            passportLines(for: CongressJSON.string(row["entity_id"]))
                             HStack {
                                 Button(L("设为操作者")) { engine.call("set_operator", args: ["entity_id": CongressJSON.string(row["entity_id"])]) }
                                 Button(L("标记 AURUM 隔离")) {
@@ -459,6 +464,12 @@ struct CongressSubjectsPane: View {
                                         "audience": "local",
                                     ])
                                 }
+                                Button(L("撤销本机护照")) {
+                                    if let passport = latestPassport(for: CongressJSON.string(row["entity_id"])) {
+                                        engine.call("revoke_passport", args: ["passport_id": CongressJSON.string(passport["passport_id"])])
+                                    }
+                                }
+                                .disabled(latestPassport(for: CongressJSON.string(row["entity_id"])) == nil || CongressJSON.bool(latestPassport(for: CongressJSON.string(row["entity_id"]))?["revoked"]))
                                 Button(L("加入当前会议")) {
                                     engine.call("join_congress", args: ["congress_id": engine.selectedCongressID, "entity_id": CongressJSON.string(row["entity_id"])])
                                 }
@@ -481,6 +492,26 @@ struct CongressSubjectsPane: View {
                 }
                 .padding(16)
             }
+        }
+    }
+
+    private func latestPassport(for entityID: String) -> [String: Any]? {
+        let rows = CongressJSON.dict(CongressJSON.dict(engine.snapshot["passports"])["passports"])
+        let matches = rows.values.compactMap { $0 as? [String: Any] }.filter { CongressJSON.string($0["entity_id"]) == entityID }
+        return matches.max { lhs, rhs in
+            (lhs["issued_at"] as? Double ?? 0) < (rhs["issued_at"] as? Double ?? 0)
+        }
+    }
+
+    @ViewBuilder
+    private func passportLines(for entityID: String) -> some View {
+        if let passport = latestPassport(for: entityID) {
+            Text("passport=\(CongressJSON.string(passport["passport_id"]))")
+                .font(.caption).textSelection(.enabled)
+            Text("attest=local-ed25519-attest state=\(CongressJSON.bool(passport["revoked"]) ? "revoked" : "valid")")
+                .font(.caption).foregroundStyle(.secondary)
+        } else {
+            Text(L("尚未签发本机护照")).font(.caption).foregroundStyle(.secondary)
         }
     }
 }

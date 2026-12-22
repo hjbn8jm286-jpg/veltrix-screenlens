@@ -270,6 +270,7 @@ private final class MeetingPictureOutput {
         }
         _ = try await room.localParticipant.setMicrophone(enabled:value || forwardedAudio != nil)
         mic=value
+        syncTrack(value ? "publish" : "mute", kind:"audio", trackKey:"local-audio", label:"microphone")
     }
     func setForwardedAudio(_ id:String?) async throws {
         guard isAdmin else{return}
@@ -283,6 +284,7 @@ private final class MeetingPictureOutput {
         do { _=try await up.localParticipant.setCamera(enabled:value);cameraOn=value }
         catch { if value {await prepareCamera?(false)};throw error }
         if !value {await prepareCamera?(false)}
+        syncTrack(value ? "publish" : "stop", kind:"video", trackKey:"local-camera", label:"camera")
     }
     func flipCamera() async throws {
         if let track=up?.localParticipant.videoTracks.first?.track as? LocalVideoTrack,
@@ -340,10 +342,12 @@ private final class MeetingPictureOutput {
             outputs[slot]=output;outgoing.insert(slot)
             output.send(first)
             do {output.publication=try await room.localParticipant.publish(videoTrack:track,
-                    options:VideoPublishOptions(simulcast:true,preferredCodec:.h264))}
+                    options:VideoPublishOptions(simulcast:true,preferredCodec:.h264))
+                syncTrack("publish", kind:"screen", trackKey:"slot-\(slot)", label:"画面\(slot)")}
             catch {outputs[slot]=nil;outgoing.remove(slot);throw error}
         } else if let output=outputs[slot], let publication=output.publication {
             try await room.localParticipant.unpublish(publication:publication);outputs[slot]=nil;outgoing.remove(slot)
+            syncTrack("stop", kind:"screen", trackKey:"slot-\(slot)", label:"画面\(slot)")
         }
     }
     func pump(_ image:(Int)->CGImage?) {for (slot,output) in outputs {if let picture=image(slot){output.send(picture)}}}
@@ -369,7 +373,12 @@ private final class MeetingPictureOutput {
         await up?.disconnect();await down?.disconnect()
         if cameraOn {await prepareCamera?(false)}
         if let ownerMixer{AudioManager.shared.mixer.micVolume=ownerMixer};ownerMixer=nil
+        if let room = seat?.room { MediaTrackSync.send(["event":"disconnect","meeting_id":room]) }
         retryAfter = .distantPast; retryDelay=1; pendingCaption=nil;up=nil;down=nil;seat=nil;mic=false;cameraOn=false;videos=[];state=MeetingSnapshot();network="";invite="";audit=""
+    }
+    private func syncTrack(_ event:String, kind:String, trackKey:String, label:String) {
+        guard let room = seat?.room else { return }
+        MediaTrackSync.send(MediaTrackSync.event(event, meetingID: room, owner: seat?.id ?? "local", kind: kind, trackKey: trackKey, label: label))
     }
     func perform(_ body:@escaping () async throws -> Void) {
         guard !busy else{return};busy=true;status=""
