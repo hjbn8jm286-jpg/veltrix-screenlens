@@ -410,6 +410,7 @@ struct CongressMeetingPane: View {
             VLensCard(title: L("审计")) {
                 VLensAuditTimeline(rows: CongressJSON.array(row["evidence_tail"]))
             }
+            OperaHandoffCard(engine: engine)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

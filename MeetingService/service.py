@@ -41,6 +41,7 @@ class Meetings:
         CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,room TEXT,member TEXT,kind TEXT,at INTEGER,detail TEXT);
         CREATE TABLE IF NOT EXISTS visits(sid TEXT PRIMARY KEY,room TEXT,member TEXT,lane TEXT,joined INTEGER,left_at INTEGER);
         CREATE TABLE IF NOT EXISTS recordings(id TEXT PRIMARY KEY,room TEXT,owner TEXT,job TEXT,path TEXT,audio INTEGER);
+        CREATE TABLE IF NOT EXISTS opera_sessions(member TEXT PRIMARY KEY,invite TEXT,room TEXT,temp_hash TEXT,grants TEXT,expires INTEGER,revoked INTEGER DEFAULT 0);
         """)
         if "audio_record" not in {col["name"] for col in self.db.execute("PRAGMA table_info(members)")}:
             self.db.execute("ALTER TABLE members ADD COLUMN audio_record INTEGER DEFAULT 0")
@@ -113,6 +114,9 @@ class Meetings:
         except (ValueError,UnicodeError): fail(400,"Invalid JSON")
         if not isinstance(data,dict):fail(400,"Invalid JSON")
         now=int(time.time())
+        if action in ("opera_handoff","opera_revoke"):
+            if not hmac.compare_digest(req.headers.get("Authorization","").encode(),("Bearer "+self.owner).encode()):fail(403,"Host credential required")
+            return web.json_response(await self.opera_host_action(action,data))
         if action in ("create","join"):
             name=data.get("name","")
             if not isinstance(name,str) or not 1 <= len(name.strip()) <= 60:fail(400,"Display name required")
@@ -133,9 +137,11 @@ class Meetings:
             self.db.execute("DELETE FROM invites WHERE hash=?",(invite["hash"],))
             return web.json_response(self.new_member(invite["room"],name.strip(),invite["role"]))
         m=self.member(req)
+        self.enforce_opera_session(m, action, data)
         room,uid,admin=m["room"],m["id"],m["role"]=="admin"
         self.limit(("user",uid,action),120 if action in ("state","caption") else 30)
-        if action in ("invite","remove","permission","end","caption","audit") and not admin:fail(403,"Administrator only")
+        if action in ("invite","remove","permission","end","caption","audit") and not admin:
+            if not (action=="caption" and self.opera_grant(uid,"transcription")):fail(403,"Administrator only")
         if action=="media":
             media=self.media(m)
             if req.secure and os.environ.get("MEETING_LAN_ADDRESS"):
@@ -156,6 +162,7 @@ class Meetings:
             active=self.db.execute("SELECT COUNT(*) FROM recordings WHERE room=? AND job!=''",(room,)).fetchone()[0]
             return web.json_response(dict(members=members,caption=r["caption"],seq=r["seq"],chat=chat[::-1],recordings=recordings,activeRecordings=active))
         if action=="caption":
+            if not admin and not self.opera_grant(uid,"transcription"):fail(403,"Administrator only")
             value=data.get("text","")
             if not isinstance(value,str) or len(value)>4096:fail(400,"Caption too long")
             self.db.execute("UPDATE rooms SET caption=?,seq=seq+1 WHERE id=?",(value,room)); self.db.commit()
@@ -178,6 +185,11 @@ class Meetings:
             async with self.locks.setdefault(room,asyncio.Lock()):
                 m=self.member(req)
                 return web.json_response(await self.manage(action,data,m))
+        elif action=="opera_use":
+            grant=data.get("grant","")
+            if grant not in ("files","prisma","recording","transcription","ai"):fail(400,"Unknown meeting grant")
+            if not self.opera_grant(uid,grant):fail(403,"Meeting grant revoked or not issued")
+            return web.json_response(dict(ok=True,grant=grant,vita_auto=0))
         else:fail(404,"Unknown operation")
         return web.json_response({})
 
@@ -231,6 +243,73 @@ class Meetings:
             self.jobs.pop(rid,None)
         self.jobs[rid]=(process,asyncio.create_task(monitor()))
         return dict(id=rid)
+
+    def opera_row(self, member):
+        return self.db.execute("SELECT * FROM opera_sessions WHERE member=?",(member,)).fetchone()
+
+    def opera_grant(self, member, grant):
+        row=self.opera_row(member)
+        if not row or row["revoked"] or int(row["expires"])<=int(time.time()):
+            return False
+        grants=json.loads(row["grants"] or "{}")
+        return bool(grants.get(grant))
+
+    def enforce_opera_session(self, member, action, data):
+        row=self.opera_row(member["id"])
+        if not row:
+            return
+        if row["revoked"] or int(row["expires"])<=int(time.time()):
+            fail(401,"Opera temp_auth revoked or expired")
+        if action=="record" and not self.opera_grant(member["id"],"recording"):
+            fail(403,"Recording permission required")
+        if action=="caption" and not self.opera_grant(member["id"],"transcription"):
+            fail(403,"Transcription grant required")
+
+    async def opera_host_action(self, action, data):
+        if action=="opera_revoke":
+            member=data.get("member_id","")
+            row=self.db.execute("SELECT * FROM members WHERE id=?",(member,)).fetchone()
+            if not row:fail(404,"Member unavailable")
+            self.db.execute("UPDATE members SET revoked=1 WHERE id=?",(member,))
+            self.db.execute("UPDATE opera_sessions SET revoked=1,grants=? WHERE member=?",(json.dumps({k:False for k in ("files","prisma","recording","transcription","ai")}),member))
+            self.db.commit()
+            await self.close_captions(row["room"],member)
+            for lane in ("up","down"):await self.disconnect(row["room"],lane,member)
+            await self.stop_jobs(row["room"],member)
+            self.audit(row["room"],member,"opera_revoke",data.get("invite_id",""))
+            return dict(ok=True,revoked=True,member_id=member)
+        envelope=data.get("envelope") or {}
+        if not isinstance(envelope,dict):fail(400,"Opera envelope required")
+        signature=envelope.get("signature","")
+        signed={k:v for k,v in envelope.items() if k!="signature"}
+        raw=json.dumps(signed,sort_keys=True,separators=(",",":")).encode()
+        expect=hmac.new(self.owner.encode(),raw,hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(str(signature),expect):fail(403,"Opera envelope signature rejected")
+        if envelope.get("relation_state")=="Paused":fail(409,"E_BUSY")
+        if envelope.get("relation_state")!="Active":fail(403,"E_PERM")
+        if int(envelope.get("vita_auto",1))!=0:fail(403,"vita_auto must be 0")
+        if envelope.get("opera_keys_exposed"):fail(403,"OPERA keys must not enter the meeting domain")
+        temp_auth=data.get("temp_auth","")
+        if digest(temp_auth)!=envelope.get("temp_auth_sha256"):fail(403,"temp_auth mismatch")
+        if int(envelope.get("expires_at") or 0)<=int(time.time()):fail(403,"temp_auth expired")
+        grants=envelope.get("grants") or {}
+        if not isinstance(grants,dict):fail(400,"grants required")
+        name=data.get("name","")
+        if not isinstance(name,str) or not 1<=len(name.strip())<=60:fail(400,"Display name required")
+        room=secrets.token_hex(12)
+        for lane in ("up","down"):
+            await self.lk.room.create_room(api.CreateRoomRequest(name=room+"-"+lane,max_participants=66,empty_timeout=600,
+                min_playout_delay=40,max_playout_delay=180))
+        self.db.execute("INSERT INTO rooms(id) VALUES(?)",(room,))
+        member=self.new_member(room,name.strip(),"listener")
+        self.db.execute("UPDATE members SET record=?,audio_record=? WHERE id=?",(int(bool(grants.get("recording"))),int(bool(grants.get("recording"))),member["id"]))
+        self.db.execute("INSERT INTO opera_sessions VALUES(?,?,?,?,?,?,0)",
+                        (member["id"],envelope.get("invite_id",""),room,envelope.get("temp_auth_sha256",""),json.dumps({k:bool(grants.get(k)) for k in ("files","prisma","recording","transcription","ai")}),int(envelope.get("expires_at"))))
+        self.db.commit()
+        self.audit(room,member["id"],"opera_handoff",envelope.get("invite_id",""))
+        return dict(member,invite_id=envelope.get("invite_id"),topic=envelope.get("topic"),vita_auto=0,
+                    grants={k:bool(grants.get(k)) for k in ("files","prisma","recording","transcription","ai")},
+                    expires_at=envelope.get("expires_at"),opera_keys_exposed=False)
 
     async def manage(self,action,data,m):
         room,uid=m["room"],m["id"]

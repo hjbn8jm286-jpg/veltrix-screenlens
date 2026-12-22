@@ -17,6 +17,7 @@ from typing import Any, Optional
 from . import LIVE_MARKET, PRODUCTION_CLEARANCE
 from .adapters.bridge_exec import probe_bridge
 from .adapters.meeting_service import MeetingServiceAdapter
+from .adapters.opera import OperaMeetHandoff
 from .adapters.cross_bridge import LoopbackBridge, PeerClient, probe_peer_transport
 from .adapters.native_vid import NativeVIDClient, configured_endpoint
 from .adapters.prisma_formal import diagnose_formal_prisma, discover_prisma_root
@@ -101,6 +102,7 @@ class NativeCongressHost:
         self.media_tracks = MediaTrackRegistry(self.root / "media_tracks")
         self.loopback = LoopbackBridge()
         self.native_vid = NativeVIDClient(configured_endpoint(self.root))
+        self.opera = OperaMeetHandoff(self.root / "opera")
         self.operator_id: Optional[str] = None
         self.selected_congress: Optional[str] = None
         self._load_session()
@@ -291,6 +293,7 @@ class NativeCongressHost:
             },
             "bridge": bridge,
             "native_vid": vid,
+            "opera": self.opera.status(),
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -412,6 +415,7 @@ class NativeCongressHost:
             "probes": self.probes(),
             "phase5": self._phase5_snapshot(),
             "phase6": self.phase6.snapshot(),
+            "opera": self.opera.status(),
             "passports": self.passports.snapshot(),
             "media_tracks": self.media_tracks.diagnostics(),
             "unimplemented": [
@@ -1111,6 +1115,36 @@ class NativeCongressHost:
             )
             self.persist()
             return out
+        if op == "opera_meet_handoff":
+            subject = args.get("subject_id") or self._require_operator()
+            principal = self.hub.ids.principals.get(subject)
+            grants = args.get("grants")
+            if not isinstance(grants, dict):
+                raise CongressError("GATE", "meeting grants must be chosen explicitly")
+            if "vita_auto" not in args:
+                raise CongressError("GATE", "vita_auto must be entered explicitly")
+            if "relation_state" not in args:
+                raise CongressError("GATE", "relation_state must be entered explicitly")
+            out = self.opera.handoff(
+                invite_id=str(_require_present(args, "invite_id", "invite_id must be entered explicitly")),
+                topic=str(_require_present(args, "topic", "topic must be entered explicitly")),
+                relation_state=str(args.get("relation_state")),
+                vita_auto=int(args.get("vita_auto")),
+                grants={k: bool(v) for k, v in grants.items()},
+                subject_id=subject,
+                isolation=str(getattr(principal, "isolation", "") or args.get("isolation") or ""),
+                display=args.get("display") or (principal.display if principal else "Opera guest"),
+            )
+            self.persist()
+            return out
+        if op == "opera_meet_leave":
+            out = self.opera.leave(str(_require_present(args, "invite_id", "invite_id required")))
+            self.persist()
+            return out
+        if op == "opera_meet_status":
+            return self.opera.status()
+        if op == "opera_meet_use":
+            return self.opera.use(args["invite_id"], args["grant"], args["temp_auth"])
         raise CongressError("UNKNOWN_OP", op)
 
     def _phase5_snapshot(self) -> dict[str, Any]:
