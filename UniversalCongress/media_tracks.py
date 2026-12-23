@@ -143,7 +143,7 @@ class MediaTrackRegistry:
             "livekit_session_bound": bound,
             "livekit_events": self.livekit_events,
             "media_multi_track": "PARTIAL",
-            "remaining_gap": "Local LiveKit-style sync is wired; a live SFU room was not verified on this host",
+            "remaining_gap": "Registry sync is wired; LOCAL_READY requires a live local multi-track room verification",
         }
 
     def _by_key(self, meeting_id: str, track_key: str) -> Optional[dict[str, Any]]:

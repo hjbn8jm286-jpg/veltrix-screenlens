@@ -17,7 +17,7 @@ struct OperaHandoffCard: View {
     var body: some View {
         VLensCard(title: L("Opera 会议交接"), subtitle: L("vita_auto=0。只授予用户勾选的最小会议权限。OPERA 密钥不会进入会议域。")) {
             labeled("meeting_service", CongressJSON.string(opera["meeting_service"]))
-            labeled("vos_qemu_guest", CongressJSON.string(CongressJSON.dict(opera["vos"])["vos_qemu_guest"]))
+            labeled("platform", CongressJSON.string(opera["platform"]).isEmpty ? "macos" : CongressJSON.string(opera["platform"]))
             labeled("vita_auto", "0")
             TextField(L("invite_id"), text: $inviteID)
             TextField(L("topic"), text: $topic)

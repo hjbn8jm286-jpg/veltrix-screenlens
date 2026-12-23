@@ -52,22 +52,6 @@ def verify_opera_preservation() -> dict[str, Any]:
     }
 
 
-def probe_vos_guest() -> dict[str, Any]:
-    import subprocess
-
-    running = False
-    try:
-        out = subprocess.check_output(["pgrep", "-lf", "qemu"], text=True)
-        running = any("qemu" in line.lower() for line in out.splitlines())
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        running = False
-    return {
-        "vos_qemu_guest": "running" if running else "absent",
-        "live_vos_guest": running,
-        "note": "VOS guest live status is reported only when a QEMU guest process is present",
-    }
-
-
 def _sha(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
@@ -201,7 +185,7 @@ class OperaMeetHandoff:
             "vita_auto": 0,
             "opera_keys_exposed": False,
             "meeting_service": "ok" if health.get("ok") else "unavailable",
-            "vos": probe_vos_guest(),
+            "platform": "macos",
             "preservation": verify_opera_preservation(),
         }
 

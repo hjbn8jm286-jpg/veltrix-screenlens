@@ -17,7 +17,7 @@ swift build
 `./build-app.sh` 会自动执行初始化。运行 `swift test` 需要带 XCTest 的完整 Xcode。
 
 
-正式工程入口：[Genesis运行与验证](Genesis/README.md)。V-Lens属于Veltrix/VOS，原ClassroomLens捕获能力保留为[V-Capture能力目录](VCapture/README.md)。当前macOS宿主实现与VOS原生适配分别标注；实际端到端验收以本次证据为准。
+正式工程入口是原生 macOS **V-Lens.app**。原 ClassroomLens 捕获能力保留为 [V-Capture能力目录](VCapture/README.md)。本产品不再把 VOS 或 QEMU guest 作为运行依赖。
 
 以下为ClassroomLens历史功能说明。
 

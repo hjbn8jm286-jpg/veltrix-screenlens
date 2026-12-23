@@ -41,12 +41,13 @@
 
 - `production_clearance=false`
 - `live_market=0`
-- `native_vid=false`，除非配置了可到达且自称为 Native V-ID 的 HTTP 端点。未配置时回退 `local-ed25519-attest`。本机护照可签发、验签和撤销，主体页显示护照 ID 与 valid/revoked。
-- `media_multi_track=PARTIAL`：LiveKit 风格的 publish / mute / unmute / stop / disconnect 已同步进宿主轨道登记，并有 Swift 与 Python 测试。本机没有完成 live SFU 房间验证，因此不升为完整多轨验收。
-- `bridge_cross_system=BLOCKED`：已有 loopback 与两进程 HTTP 对端传输、签名信封、权利检查和 AURUM 隔离。本地测试对端不记为跨系统放行。
+- V-Lens 现在只面向原生 macOS 应用。产品路径不再探测或依赖 VOS / QEMU guest。
+- `native_vid` 仅在本机 V-ID 服务完成 challenge / attest / verify 且服务仍可达时为 true。密钥优先写入 macOS Keychain；Keychain 失败时如实记录 storage。
+- `media_multi_track=LOCAL_READY` 仅在本机 MeetingService / LiveKit 房间完成真实 audio、video、screen 多轨收发后成立。远程 LiveKit 需用户配置，未配置时保持 `not_configured`。
+- `bridge_cross_system=LOCAL_READY` 仅在本机两个桥接进程完成 Ed25519 配对和签名事件同步后成立。这不是跨机器放行。
 - Phase 5 已作为本机候选启动：`phase5_started=true`，`phase5_status=candidate_local`
 - Phase 6 已作为本机候选启动：`phase6_started=true`，`phase6_status=candidate_local`。多元认知保留异议，不强制共识；决策复审用哈希链回原始决议且不覆盖原文；授权共享认知要求显式 `owner_grant` 与范围，撤销后拒绝读取，并拒绝复制私钥。这不是生产放行。
-- Opera 会议交接已接到本机 MeetingService：仅 `relation_state=Active` 且 `vita_auto=0` 可签发短时 `temp_auth` 和用户勾选的最小会议授权。`Paused` 返回 `E_BUSY`，`isolation=aurum_vita` 被拒绝。离开或撤销会立即作废 `temp_auth`、会议授权和对应会议会话。VOS QEMU guest 未运行时状态记为 `absent`。
+- Opera 会议交接已接到本机 MeetingService：仅 `relation_state=Active` 且 `vita_auto=0` 可签发短时 `temp_auth` 和用户勾选的最小会议授权。`Paused` 返回 `E_BUSY`，`isolation=aurum_vita` 被拒绝。离开或撤销会立即作废 `temp_auth`、会议授权和对应会议会话。
 - 媒体多轨 `PARTIAL`
 - Bridge 跨系统 `BLOCKED`
 - Formal Prisma / spectrum-bridge / lumen-congress 按发现路径探测；缺失则显示 BLOCKED 和 missing 列表，不伪造投影。测试覆盖合同校验和缺失诊断。

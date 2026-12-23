@@ -58,8 +58,8 @@ final class OperaHandoffClientTests: XCTestCase {
         let opera = snap["opera"] as? [String: Any] ?? [:]
         XCTAssertEqual(opera["vita_auto"] as? Int, 0)
         XCTAssertEqual(opera["opera_keys_exposed"] as? Bool, false)
-        let vos = opera["vos"] as? [String: Any] ?? [:]
-        XCTAssertTrue(["running", "absent"].contains(vos["vos_qemu_guest"] as? String ?? ""))
+        XCTAssertEqual(opera["platform"] as? String, "macos")
+        XCTAssertNil(opera["vos"])
         XCTAssertEqual((snap["flags"] as? [String: Any])?["production_clearance"] as? Bool, false)
     }
 }

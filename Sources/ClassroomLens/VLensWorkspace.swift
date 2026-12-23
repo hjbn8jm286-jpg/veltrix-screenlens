@@ -3,7 +3,7 @@ import SwiftUI
 enum VLensPane: String, CaseIterable, Identifiable, Hashable {
     case overview, congress, subjects, spectrum, prometheus
     case compositio, successio, genesis, certamen
-    case cognitio, review, share, capture
+    case cognitio, review, share, services, capture
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -19,6 +19,7 @@ enum VLensPane: String, CaseIterable, Identifiable, Hashable {
         case .cognitio: return "多元认知"
         case .review: return "决策复审"
         case .share: return "授权共享认知"
+        case .services: return "本机服务"
         case .capture: return "V-Capture"
         }
     }
@@ -36,6 +37,7 @@ enum VLensPane: String, CaseIterable, Identifiable, Hashable {
         case .cognitio: return "brain.head.profile"
         case .review: return "checkmark.seal"
         case .share: return "person.2.badge.gearshape"
+        case .services: return "externaldrive.connected.to.line.below"
         case .capture: return "video"
         }
     }
@@ -71,6 +73,9 @@ struct VLensWorkspace: View {
                     ForEach([VLensPane.cognitio, .review, .share]) { item in
                         Label(L(item.title), systemImage: item.symbol).tag(item)
                     }
+                }
+                Section(L("本机")) {
+                    Label(L(VLensPane.services.title), systemImage: VLensPane.services.symbol).tag(VLensPane.services)
                 }
                 Section(L("采集")) {
                     Label(L(VLensPane.capture.title), systemImage: VLensPane.capture.symbol).tag(VLensPane.capture)
@@ -137,6 +142,7 @@ struct VLensWorkspace: View {
                 case .cognitio: VLensCognitioPane(engine: engine)
                 case .review: VLensReviewPane(engine: engine)
                 case .share: VLensSharePane(engine: engine)
+                case .services: MacServicesPane(engine: engine)
                 case .capture: EmptyView()
                 }
             }
@@ -154,7 +160,7 @@ private struct VLensSidebarFooter: View {
             Text("Phase 5 · \(CongressJSON.string(flags["phase5_status"]).isEmpty ? "candidate_local" : CongressJSON.string(flags["phase5_status"]))")
             Text("Phase 6 · \(CongressJSON.string(flags["phase6_status"]).isEmpty ? "candidate_local" : CongressJSON.string(flags["phase6_status"]))")
             Text("production_clearance=false")
-            Text("live_market=0 · native_vid=false")
+            Text("live_market=0 · native_vid=\(CongressJSON.bool(flags["native_vid"]) ? "true" : "false")")
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
@@ -216,7 +222,8 @@ struct CongressOverviewPane: View {
                         probeLine("Native V-ID", CongressJSON.bool(CongressJSON.dict(probes["native_vid"])["reachable"]) ? "reachable" : "absent")
                         probeLine("media_multi_track", CongressJSON.string(flags["media_multi_track"]))
                         probeLine("LiveKit sync events", CongressJSON.string(CongressJSON.dict(snap["media_tracks"])["livekit_events"]))
-                        probeLine("media remaining", CongressJSON.string(CongressJSON.dict(snap["media_tracks"])["remaining_gap"]))
+                        probeLine("bridge_cross_system", CongressJSON.string(flags["bridge_cross_system"]))
+                        probeLine("media remaining", CongressJSON.string(flags["media_multi_track"]) == "LOCAL_READY" ? "live local multi-track room verified" : CongressJSON.string(CongressJSON.dict(snap["media_tracks"])["remaining_gap"]))
                         probeLine("Bridge peer", CongressJSON.bool(CongressJSON.dict(CongressJSON.dict(probes["bridge"])["peer_transport"])["connected"]) ? "connected" : "absent")
                         probeLine("engine_commit", CongressJSON.string(CongressJSON.dict(flags["engine_pin"])["commit"]))
                     }

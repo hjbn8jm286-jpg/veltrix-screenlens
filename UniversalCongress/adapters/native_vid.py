@@ -28,8 +28,12 @@ def configured_endpoint(store_root: Optional[Path] = None) -> str:
             try:
                 data = json.loads(cfg.read_text(encoding="utf-8"))
             except json.JSONDecodeError:
-                return ""
-            return str(data.get("endpoint") or "").strip().rstrip("/")
+                data = {}
+            endpoint = str(data.get("endpoint") or "").strip().rstrip("/")
+            if endpoint:
+                return endpoint
+        if (Path(store_root) / "vid_live.json").is_file():
+            return "http://127.0.0.1:7791"
     return ""
 
 
@@ -103,7 +107,8 @@ class NativeVIDClient:
             headers={"Content-Type": "application/json", "Accept": "application/json"},
         )
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(req, timeout=self.timeout) as resp:
                 raw = resp.read().decode("utf-8")
         except urllib.error.HTTPError as exc:
             raw = exc.read().decode("utf-8", errors="replace")

@@ -20,6 +20,8 @@ from .adapters.meeting_service import MeetingServiceAdapter
 from .adapters.opera import OperaMeetHandoff
 from .adapters.cross_bridge import LoopbackBridge, PeerClient, probe_peer_transport
 from .adapters.native_vid import NativeVIDClient, configured_endpoint
+from .mac_services import start_bridge, start_meeting, start_vid, status as mac_service_status
+from .media_live import verify_live_multitrack
 from .adapters.prisma_formal import diagnose_formal_prisma, discover_prisma_root
 from .local_passport import LocalPassportStore
 from .media_tracks import MediaTrackRegistry
@@ -249,22 +251,31 @@ class NativeCongressHost:
         self._save_session()
 
     def flags(self) -> dict[str, Any]:
+        self.native_vid.endpoint = configured_endpoint(self.root)
         vid = self.native_vid.probe()
         peer = probe_peer_transport()
+        mac = mac_service_status(self.root)
+        media_ready = bool(mac.get("media_live", {}).get("ok")) and bool(mac.get("meeting", {}).get("ok"))
+        bridge_ready = bool(mac.get("bridge_live", {}).get("ok")) and bool(mac.get("bridge", {}).get("ok"))
+        local_vid_ready = bool(mac.get("vid_live", {}).get("ok")) and bool(mac.get("vid", {}).get("ok"))
+        remote_vid_ready = bool(vid.get("native_vid")) and bool(vid.get("reachable")) and not str(vid.get("endpoint") or "").startswith("http://127.0.0.1:7791")
+        vid_ready = local_vid_ready or remote_vid_ready
         return {
             "production_clearance": bool(PRODUCTION_CLEARANCE),
             "live_market": int(LIVE_MARKET),
-            "native_vid": bool(vid.get("native_vid")),
-            "auth_class": vid.get("auth_class") or AUTH_CLASS,
-            "auth_not": AUTH_NOT if not vid.get("native_vid") else "",
+            "native_vid": bool(vid_ready),
+            "auth_class": "native-vid" if vid_ready else (vid.get("auth_class") or AUTH_CLASS),
+            "auth_not": "" if vid_ready else AUTH_NOT,
             "local_passport": "local-ed25519-attest",
             "phase5_started": True,
             "phase5_status": PHASE5_STATUS,
             "phase6_started": True,
             "phase6_status": PHASE6_STATUS,
-            "media_multi_track": "PARTIAL",
-            "bridge_cross_system": peer.get("cross_system_execution") or "BLOCKED",
-            "native_vid_remaining": vid.get("remaining") or "",
+            "media_multi_track": "LOCAL_READY" if media_ready else "PARTIAL",
+            "bridge_cross_system": "LOCAL_READY" if bridge_ready else (peer.get("cross_system_execution") or "BLOCKED"),
+            "native_vid_remaining": "" if vid_ready else (vid.get("remaining") or ""),
+            "platform": "macos",
+            "remote_livekit": "not_configured",
             "formal_veritas": False,
             "prisma_compat_marker": "PRISMA_COMPAT_ADAPTER_NOT_FORMAL_INTEGRATION",
             "host_protocol": HOST_PROTOCOL,
@@ -294,6 +305,7 @@ class NativeCongressHost:
             "bridge": bridge,
             "native_vid": vid,
             "opera": self.opera.status(),
+            "mac_services": mac_service_status(self.root),
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -424,7 +436,7 @@ class NativeCongressHost:
                 {"id": "native_vid", "status": "true" if self.flags()["native_vid"] else "false", "detail": self.flags().get("native_vid_remaining") or "configured Native V-ID endpoint"},
                 {"id": "composite_subject", "status": "candidate_local", "detail": "Phase 5 COMPOSITIO records; Phase 2 kind register still refuses bare composite"},
                 {"id": "phase2_file_kind", "status": KIND_STATUS[SubjectKind.FILE].value, "detail": "SPECTRUM file subjects are a separate Phase 3 record"},
-                {"id": "media_multi_track", "status": "PARTIAL", "detail": self.media_tracks.diagnostics().get("remaining_gap")},
+                {"id": "media_multi_track", "status": self.flags()["media_multi_track"], "detail": "LOCAL_READY only after a live local multi-track room is verified"},
                 {"id": "bridge_cross_system", "status": self.flags()["bridge_cross_system"]},
                 {"id": "production_clearance", "status": "false"},
             ],
@@ -1145,7 +1157,92 @@ class NativeCongressHost:
             return self.opera.status()
         if op == "opera_meet_use":
             return self.opera.use(args["invite_id"], args["grant"], args["temp_auth"])
+        if op == "mac_service_status":
+            return mac_service_status(self.root)
+        if op == "mac_service_start":
+            name = args.get("name") or ""
+            repo = Path(__file__).resolve().parents[1]
+            if name == "meeting":
+                return start_meeting(repo)
+            if name == "vid":
+                return start_vid(self.root)
+            if name == "bridge":
+                return start_bridge(self.root, args.get("node_id") or "node-a", int(args.get("port") or 7792))
+            raise CongressError("GATE", "service name must be meeting, vid, or bridge")
+        if op == "media_live_verify":
+            return self._verify_media_live()
+        if op == "vid_local_verify":
+            return self._verify_local_vid()
+        if op == "bridge_local_verify":
+            return self._verify_local_bridge()
         raise CongressError("UNKNOWN_OP", op)
+
+    def _verify_media_live(self) -> dict[str, Any]:
+        import subprocess
+
+        venv = Path.home() / "Library/Application Support/ClassroomLens/MeetingService/venv/bin/python"
+        python = str(venv) if venv.is_file() else sys.executable
+        proc = subprocess.run(
+            [python, "-B", "-c", "from pathlib import Path; from UniversalCongress.media_live import verify_live_multitrack; import json; print(json.dumps(verify_live_multitrack(Path('.').resolve(), Path(%r))))" % str(self.root)],
+            cwd=str(Path(__file__).resolve().parents[1]),
+            capture_output=True,
+            text=True,
+            env={
+                **{k: v for k, v in __import__("os").environ.items() if k.lower() not in {"http_proxy", "https_proxy", "all_proxy"}},
+                "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "NO_PROXY": "127.0.0.1,localhost",
+                "no_proxy": "127.0.0.1,localhost",
+            },
+        )
+        if proc.returncode != 0:
+            return {"ok": False, "error": (proc.stderr or proc.stdout)[-800:]}
+        return json.loads(proc.stdout.strip().splitlines()[-1])
+
+    def _verify_local_vid(self) -> dict[str, Any]:
+        started = start_vid(self.root)
+        if not started.get("ok"):
+            return started
+        self.native_vid.endpoint = "http://127.0.0.1:7791"
+        identity = __import__("UniversalCongress.vid_service", fromlist=["ensure_identity"]).ensure_identity(self.root / "vid-client")
+        challenge = self.native_vid.challenge("mac-local")
+        signature = __import__("UniversalCongress.vid_service", fromlist=["sign_challenge"]).sign_challenge(
+            identity["private_path"], "mac-local", challenge["challenge"]
+        )
+        attested = self.native_vid._request(
+            "POST",
+            "/v1/attest",
+            {
+                "entity_id": "mac-local",
+                "challenge": challenge["challenge"],
+                "signature_b64": signature,
+                "public_pem": identity["public_pem"],
+            },
+        )
+        verified = self.native_vid.verify(attested["token"])
+        evidence = {
+            "ok": bool(verified.get("ok")),
+            "storage": attested.get("storage"),
+            "endpoint": "http://127.0.0.1:7791",
+            "native_vid": True,
+        }
+        (self.root / "vid_live.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
+        (self.root / "native_vid.json").write_text(json.dumps({"endpoint": "http://127.0.0.1:7791", "local": True}), encoding="utf-8")
+        return evidence
+
+    def _verify_local_bridge(self) -> dict[str, Any]:
+        from .bridge_node import BridgeRuntime, pair_with, send_event
+
+        a = start_bridge(self.root, "node-a", 7792)
+        b = start_bridge(self.root, "node-b", 7793)
+        if not a.get("ok") or not b.get("ok"):
+            return {"ok": False, "a": a, "b": b}
+        local = BridgeRuntime(self.root / "bridge-client", "node-client")
+        paired = pair_with(local, "http://127.0.0.1:7793")
+        sent = send_event(local, "http://127.0.0.1:7793", "cognition", {"note": "mac-local-bridge"})
+        evidence = {"ok": bool(paired.get("ok")) and bool(sent.get("ok")), "paired": paired, "event": sent, "mode": "local-two-process"}
+        (self.root / "bridge_live.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
+        return evidence
 
     def _phase5_snapshot(self) -> dict[str, Any]:
         snap = self.phase5.snapshot()

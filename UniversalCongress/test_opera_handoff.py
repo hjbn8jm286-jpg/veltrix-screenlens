@@ -11,7 +11,7 @@ import urllib.request
 from pathlib import Path
 
 from UniversalCongress.adapters.meeting_service import MeetingServiceAdapter, load_local_host_credential
-from UniversalCongress.adapters.opera import OperaMeetHandoff, probe_vos_guest
+from UniversalCongress.adapters.opera import OperaMeetHandoff
 from UniversalCongress.engine import CongressError
 from UniversalCongress.native_host import NativeCongressHost
 
@@ -137,15 +137,13 @@ class TestOperaHandoff(unittest.TestCase):
         self.assertFalse(state.get("ok"))
         self.assertIn(state.get("status"), {401, 403})
 
-    def test_host_status_and_vos_probe_are_honest(self) -> None:
+    def test_host_status_is_macos_only(self) -> None:
         host = NativeCongressHost(Path(self.tmp.name) / "host")
         status = host.handle("opera_meet_status", {})
         self.assertEqual(status["vita_auto"], 0)
         self.assertFalse(status["opera_keys_exposed"])
-        vos = probe_vos_guest()
-        self.assertIn(vos["vos_qemu_guest"], {"running", "absent"})
-        if not vos["live_vos_guest"]:
-            self.assertEqual(status["vos"]["vos_qemu_guest"], "absent")
+        self.assertEqual(status["platform"], "macos")
+        self.assertNotIn("vos", status)
         flags = host.flags()
         self.assertFalse(flags["production_clearance"])
         self.assertEqual(flags["phase6_status"], "candidate_local")
