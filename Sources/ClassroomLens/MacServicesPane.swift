@@ -19,7 +19,10 @@ struct MacServicesPane: View {
                     .foregroundStyle(.secondary)
                 statusRow("media_multi_track", CongressJSON.string(flags["media_multi_track"]))
                 statusRow("native_vid", CongressJSON.bool(flags["native_vid"]) ? "true" : "false")
+                statusRow("phase5_status", CongressJSON.string(flags["phase5_status"]))
+                statusRow("phase6_status", CongressJSON.string(flags["phase6_status"]))
                 statusRow("bridge_cross_system", CongressJSON.string(flags["bridge_cross_system"]))
+                statusRow("bridge_remote_wan", CongressJSON.string(flags["bridge_remote_wan"]))
                 statusRow("MeetingService", CongressJSON.bool(CongressJSON.dict(mac["meeting"])["ok"]) ? "ok" : "unavailable")
                 statusRow("local V-ID", CongressJSON.bool(CongressJSON.dict(mac["vid"])["ok"]) ? "ok" : "unavailable")
                 statusRow("local bridge", CongressJSON.bool(CongressJSON.dict(mac["bridge"])["ok"]) ? "ok" : "unavailable")
@@ -36,6 +39,7 @@ struct MacServicesPane: View {
                     Button(L("启动本机桥接")) { engine.call("mac_service_start", args: ["name": "bridge"]) }
                     Button(L("核验双进程桥接")) { engine.call("bridge_local_verify") }
                 }
+                Button(L("核验第五、六阶段")) { engine.call("phase_acceptance", args: ["include_mac": true]) }
 
                 VLensCard(title: L("远程端点"), subtitle: L("仅保存配置。未实际连通前，状态保持未配置。")) {
                     TextField(L("LiveKit URL"), text: $remoteLiveKit)

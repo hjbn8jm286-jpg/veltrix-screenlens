@@ -77,7 +77,8 @@ class TestNativeHost(unittest.TestCase):
         self.assertFalse(flags["native_vid"])
         self.assertTrue(flags["phase5_started"])
         self.assertEqual(flags["phase5_status"], "candidate_local")
-        self.assertEqual(flags["bridge_cross_system"], "BLOCKED")
+        self.assertIn(flags["bridge_cross_system"], {"not_started", "unverified"})
+        self.assertNotEqual(flags["bridge_cross_system"], "LOCAL_READY")
         self.assertEqual(self.host.ready["protocol"], "vlens-uc-host-1")
 
     def test_empty_snapshot_is_empty(self) -> None:
@@ -183,7 +184,7 @@ class TestNativeHost(unittest.TestCase):
         )
         self.assertTrue(written["ok"], written)
         snap = self.host.call("snapshot")["result"]
-        self.assertEqual(snap["probes"]["bridge"]["cross_system_execution"], "BLOCKED")
+        self.assertIn(snap["probes"]["bridge"]["cross_system_execution"], {"not_started", "unverified"})
         self.assertIn(snap["probes"]["formal_prisma"]["status"], {"available", "BLOCKED"})
 
     def test_phase5_host_compose_and_empty_phase5_store(self) -> None:
@@ -205,6 +206,13 @@ class TestNativeHost(unittest.TestCase):
             budget_reserved=2,
         )
         self.assertTrue(composed["ok"], composed)
+        granted = self.host.call(
+            "phase5_grant_capability",
+            provider=agent["entity_id"],
+            consumer=admin["entity_id"],
+            capability="review",
+        )
+        self.assertTrue(granted["ok"], granted)
         invoked = self.host.call(
             "phase5_invoke",
             composite_id=composed["result"]["composite_id"],

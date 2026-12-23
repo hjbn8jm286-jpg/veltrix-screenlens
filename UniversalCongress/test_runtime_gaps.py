@@ -117,7 +117,8 @@ class TestRuntimeGaps(unittest.TestCase):
         flags = host.flags()
         self.assertFalse(flags["native_vid"])
         self.assertEqual(flags["media_multi_track"], "PARTIAL")
-        self.assertEqual(flags["bridge_cross_system"], "BLOCKED")
+        self.assertIn(flags["bridge_cross_system"], {"not_started", "unverified"})
+        self.assertEqual(flags["bridge_remote_wan"], "awaiting_user_config")
         self.assertFalse(flags["production_clearance"])
         human = host.handle("register_subject", {"kind": "human", "display": "Op", "isolation": ""})
         issued = host.handle("issue_passport", {"entity_id": human["entity_id"], "audience": "local"})
@@ -127,7 +128,8 @@ class TestRuntimeGaps(unittest.TestCase):
         host.handle("media_track_publish", {"owner": human["entity_id"], "kind": "video", "meeting_id": "local"})
         snap = host.snapshot()
         self.assertEqual(snap["media_tracks"]["live_count"], 2)
-        self.assertEqual(snap["probes"]["bridge"]["cross_system_execution"], "BLOCKED")
+        self.assertIn(snap["probes"]["bridge"]["cross_system_execution"], {"not_started", "unverified"})
+        self.assertEqual(snap["probes"]["bridge"]["remote_wan"], "awaiting_user_config")
         self.assertIn(snap["probes"]["formal_prisma"]["status"], {"available", "BLOCKED"})
         denied = None
         try:
@@ -247,7 +249,8 @@ class TestRuntimeGaps(unittest.TestCase):
             self.assertFalse(receipt["cross_system"])
             self.assertFalse(receipt["live_external_node"])
             host = NativeCongressHost(self.root / "bridge-host")
-            self.assertEqual(host.flags()["bridge_cross_system"], "BLOCKED")
+            self.assertIn(host.flags()["bridge_cross_system"], {"not_started", "unverified", "LOCAL_READY"})
+            self.assertEqual(host.flags()["bridge_remote_wan"], "awaiting_user_config")
         finally:
             proc.terminate()
             proc.wait(timeout=5)

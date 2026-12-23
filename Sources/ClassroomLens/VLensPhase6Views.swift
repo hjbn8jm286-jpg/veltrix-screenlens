@@ -153,6 +153,10 @@ struct VLensReviewPane: View {
                     TextField(L("修正文本"), text: $amendment)
                     Toggle("quorum_ok", isOn: $quorumOK)
                     Toggle("audit_ok", isOn: $auditOK)
+                    Button(L("核验哈希链")) {
+                        engine.call("phase6_verify_review", args: ["review_id": selectedReview])
+                    }
+                    .disabled(selectedReview.isEmpty)
                     Button(L("关闭复审")) {
                         engine.call("phase6_close_review", args: [
                             "review_id": selectedReview,

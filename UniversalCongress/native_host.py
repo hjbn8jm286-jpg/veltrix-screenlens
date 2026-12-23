@@ -29,8 +29,9 @@ from .media_tracks import MediaTrackRegistry
 from .engine import CongressError
 from .identity import AUTH_CLASS, AUTH_NOT, KIND_STATUS, CapabilityStatus, SubjectKind
 from .persona_congress import PersonaCongressHub
-from .phase5 import PHASE5_STATUS, Phase5Engine
-from .phase6 import PHASE6_STATUS, Phase6Engine
+from .phase5 import Phase5Engine
+from .phase6 import Phase6Engine
+from .phase_acceptance import accepted_status, run_phase_acceptance
 from .prometheus import ExecutorKind, PrometheusEngine
 from .spectrum_congress import RIGHTS, MediaCapability, SpectrumCongress
 
@@ -255,6 +256,7 @@ class NativeCongressHost:
         vid = self.native_vid.probe()
         peer = probe_peer_transport()
         mac = mac_service_status(self.root)
+        bridge_probe = probe_bridge(self.root)
         media_ready = bool(mac.get("media_live", {}).get("ok")) and bool(mac.get("meeting", {}).get("ok"))
         bridge_ready = bool(mac.get("bridge_live", {}).get("ok")) and bool(mac.get("bridge", {}).get("ok"))
         local_vid_ready = bool(mac.get("vid_live", {}).get("ok")) and bool(mac.get("vid", {}).get("ok"))
@@ -268,11 +270,12 @@ class NativeCongressHost:
             "auth_not": "" if vid_ready else AUTH_NOT,
             "local_passport": "local-ed25519-attest",
             "phase5_started": True,
-            "phase5_status": PHASE5_STATUS,
+            "phase5_status": accepted_status(self.root, "phase5"),
             "phase6_started": True,
-            "phase6_status": PHASE6_STATUS,
+            "phase6_status": accepted_status(self.root, "phase6"),
             "media_multi_track": "LOCAL_READY" if media_ready else "PARTIAL",
-            "bridge_cross_system": "LOCAL_READY" if bridge_ready else (peer.get("cross_system_execution") or "BLOCKED"),
+            "bridge_cross_system": "LOCAL_READY" if bridge_ready else bridge_probe.get("local_status") or "not_started",
+            "bridge_remote_wan": bridge_probe.get("remote_wan") or "awaiting_user_config",
             "native_vid_remaining": "" if vid_ready else (vid.get("remaining") or ""),
             "platform": "macos",
             "remote_livekit": "not_configured",
@@ -286,7 +289,7 @@ class NativeCongressHost:
         meeting = MeetingServiceAdapter().health()
         formal = diagnose_formal_prisma()
         vhub_journal_hint = Path.home() / "Veltrix-Workspace"
-        bridge = probe_bridge()
+        bridge = probe_bridge(self.root)
         bridge["loopback"] = self.loopback.status()
         bridge["peer_transport"] = probe_peer_transport()
         vid = self.native_vid.probe()
@@ -426,15 +429,15 @@ class NativeCongressHost:
             },
             "probes": self.probes(),
             "phase5": self._phase5_snapshot(),
-            "phase6": self.phase6.snapshot(),
+            "phase6": self._phase6_snapshot(),
             "opera": self.opera.status(),
             "passports": self.passports.snapshot(),
             "media_tracks": self.media_tracks.diagnostics(),
             "unimplemented": [
-                {"id": "phase5", "status": PHASE5_STATUS, "detail": "local candidate: COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN; not production"},
-                {"id": "phase6", "status": PHASE6_STATUS, "detail": "local candidate: COGNITIO PLURALIS / decision review / shared cognition; not production"},
+                {"id": "phase5", "status": self.flags()["phase5_status"], "detail": "Mac acceptance covers COMPOSITIO / SUCCESSIO / GENESIS / CERTAMEN; not production clearance"},
+                {"id": "phase6", "status": self.flags()["phase6_status"], "detail": "Mac acceptance covers COGNITIO PLURALIS / decision review / shared cognition; not production clearance"},
                 {"id": "native_vid", "status": "true" if self.flags()["native_vid"] else "false", "detail": self.flags().get("native_vid_remaining") or "configured Native V-ID endpoint"},
-                {"id": "composite_subject", "status": "candidate_local", "detail": "Phase 5 COMPOSITIO records; Phase 2 kind register still refuses bare composite"},
+                {"id": "composite_subject", "status": self.flags()["phase5_status"], "detail": "Phase 5 COMPOSITIO records; Phase 2 kind register still refuses bare composite"},
                 {"id": "phase2_file_kind", "status": KIND_STATUS[SubjectKind.FILE].value, "detail": "SPECTRUM file subjects are a separate Phase 3 record"},
                 {"id": "media_multi_track", "status": self.flags()["media_multi_track"], "detail": "LOCAL_READY only after a live local multi-track room is verified"},
                 {"id": "bridge_cross_system", "status": self.flags()["bridge_cross_system"]},
@@ -748,6 +751,10 @@ class NativeCongressHost:
             )
             self.persist()
             return out
+        if op == "phase5_revoke_capability":
+            out = self.phase5.revoke_capability(args["grant_id"])
+            self.persist()
+            return out
         if op == "phase5_compose":
             members = list(args.get("members") or [])
             declared = list(_require_present(args, "declared_capabilities", "declared_capabilities must be chosen explicitly"))
@@ -931,19 +938,24 @@ class NativeCongressHost:
             )
             self.persist()
             return out
-        if op == "phase5_certamen_submit":
+        if op == "phase5_evidence_digest":
             from .phase5 import _sha
 
+            body = _require_present(args, "body", "proposal body must be entered explicitly")
+            return {"sha256": _sha(body)}
+        if op == "phase5_certamen_submit":
             body = args["body"]
             if "submitter" not in args:
                 raise CongressError("GATE", "proposal submitter must be chosen explicitly")
+            if "evidence_sha256" not in args or not str(args.get("evidence_sha256") or "").strip():
+                raise CongressError("GATE", "evidence_sha256 must be supplied explicitly")
             competition = self.phase5.competitions[args["competition_id"]]
             domain_id = str(args.get("domain_id") or competition.domain_id)
             out = self.phase5.submit_proposal(
                 args["competition_id"],
                 submitter=args["submitter"],
                 body=body,
-                evidence_sha256=args.get("evidence_sha256") or _sha(body),
+                evidence_sha256=str(args["evidence_sha256"]),
                 domain_id=domain_id,
                 congress_id=args.get("congress_id"),
                 delegated_members=list(args.get("delegated_members") or []) or None,
@@ -967,7 +979,9 @@ class NativeCongressHost:
             elif step == "select":
                 out = self.phase5.select_proposal(cid, args.get("selector") or self._require_operator(), args["proposal_id"])
             elif step == "review":
-                out = self.phase5.review_proposal(cid, args.get("reviewer") or self._require_operator(), args["proposal_id"], args.get("note") or "")
+                if "reviewer" not in args:
+                    raise CongressError("GATE", "independent reviewer must be chosen explicitly")
+                out = self.phase5.review_proposal(cid, args["reviewer"], args["proposal_id"], args.get("note") or "")
             elif step == "accept":
                 if "verifier" not in args:
                     raise CongressError("GATE", "independent acceptor must be chosen explicitly")
@@ -975,7 +989,7 @@ class NativeCongressHost:
                     cid,
                     args["verifier"],
                     list(args.get("proposal_ids") or []),
-                    fuse=_require_explicit_bool(args, "fuse") if "fuse" in args else False,
+                    fuse=_require_explicit_bool(args, "fuse"),
                 )
             else:
                 raise CongressError("STEP", step)
@@ -1117,6 +1131,10 @@ class NativeCongressHost:
             )
             self.persist()
             return out
+        if op == "phase6_verify_review":
+            return self.phase6.verify_review_chain(args["review_id"])
+        if op == "phase_acceptance":
+            return run_phase_acceptance(self.root, include_mac=bool(args.get("include_mac")))
         if op == "phase6_read_share":
             return self.phase6.read_share(reader=args.get("reader") or self._require_operator(), grant_id=args["grant_id"])
         if op == "phase6_revoke_share":
@@ -1275,6 +1293,12 @@ class NativeCongressHost:
         snap["composites"] = composites
         snap["successions"] = successions
         snap["geneses"] = geneses
+        snap["phase5_status"] = accepted_status(self.root, "phase5")
+        return snap
+
+    def _phase6_snapshot(self) -> dict[str, Any]:
+        snap = self.phase6.snapshot()
+        snap["phase6_status"] = accepted_status(self.root, "phase6")
         return snap
 
 

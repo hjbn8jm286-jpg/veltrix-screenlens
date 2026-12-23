@@ -158,6 +158,7 @@ class Competition:
     budget_reserved: int = 0
     budget_spent: int = 0
     spent_keys: list[str] = field(default_factory=list)
+    congress_id: Optional[str] = None
 
 
 class Phase5Engine:
@@ -343,8 +344,12 @@ class Phase5Engine:
         self._require_thawed(congress_id)
         self._principal(provider)
         self._principal(consumer)
+        if self._subject_aurum(provider) or self._subject_aurum(consumer):
+            raise CongressError("AURUM", "AURUM VITA isolation: capability grant refused")
         if provider == consumer:
             raise CongressError("GRANT", "capability grant requires distinct identities")
+        if int(ttl_s) <= 0:
+            raise CongressError("GRANT", "capability grant ttl must be positive")
         grant = CapabilityGrant(
             grant_id=_id("cap"),
             provider=provider,
@@ -474,6 +479,7 @@ class Phase5Engine:
             raise CongressError("UNION", "declared capability is not a permission union; no member delegated it")
         if not owner_grant:
             raise CongressError("OWNER", "resource owner grant required")
+        self._require_live_grant(actor, capability)
         if capability not in (comp.constitution.get("allowed_capabilities") or comp.declared_capabilities):
             raise CongressError("CONSTITUTION", "composite constitution refuses capability")
         if not domain_allows or not runtime_allows:
@@ -496,6 +502,18 @@ class Phase5Engine:
             "permission_union": False,
             "budget_spent": comp.budget_spent,
         }
+
+    def _require_live_grant(self, consumer: str, capability: str) -> dict[str, Any]:
+        now = time.time()
+        for grant in self.capability_grants.values():
+            if grant.consumer != consumer or grant.capability != capability:
+                continue
+            if grant.revoked:
+                continue
+            if grant.expires_at <= now:
+                continue
+            return asdict(grant)
+        raise CongressError("GRANT", "invocation requires a live explicit capability grant")
 
     def add_composite_task(self, composite_id: str, task_id: str) -> None:
         comp = self._active_composite(composite_id)
@@ -885,11 +903,19 @@ class Phase5Engine:
             publisher=publisher,
             requirement=requirement,
             budget_reserved=int(budget_reserved),
+            congress_id=congress_id,
         )
         self.competitions[comp.competition_id] = comp
         self._log("certamen_publish", competition_id=comp.competition_id, domain_id=domain_id)
         self.persist()
         return asdict(comp)
+
+    def _competition(self, competition_id: str) -> Competition:
+        comp = self.competitions.get(competition_id)
+        if comp is None:
+            raise CongressError("NOT_FOUND", "competition")
+        self._require_thawed(comp.congress_id)
+        return comp
 
     def submit_proposal(
         self,
@@ -903,8 +929,9 @@ class Phase5Engine:
         delegated_members: Optional[list[str]] = None,
         shared_private: bool = False,
     ) -> dict[str, Any]:
-        self._require_thawed(congress_id)
-        comp = self.competitions[competition_id]
+        comp = self._competition(competition_id)
+        if congress_id and comp.congress_id and congress_id != comp.congress_id:
+            raise CongressError("DOMAIN", "proposal congress does not match the competition")
         self._principal(submitter)
         if self._subject_aurum(submitter):
             raise CongressError("AURUM", "AURUM VITA isolation: competition submit refused")
@@ -937,13 +964,13 @@ class Phase5Engine:
         return comp.proposals[pid]
 
     def read_proposal(self, competition_id: str, proposal_id: str, reader_domain: str) -> dict[str, Any]:
-        comp = self.competitions[competition_id]
+        comp = self._competition(competition_id)
         if reader_domain != comp.domain_id:
             raise CongressError("DOMAIN", "cross-domain read of private proposal refused")
         return dict(comp.proposals[proposal_id])
 
     def run_safety_gates(self, competition_id: str, *, safety_ok: bool, regression_ok: bool) -> dict[str, Any]:
-        comp = self.competitions[competition_id]
+        comp = self._competition(competition_id)
         comp.safety_gate_passed = bool(safety_ok)
         comp.regression_gate_passed = bool(regression_ok)
         if not (safety_ok and regression_ok):
@@ -955,7 +982,7 @@ class Phase5Engine:
         return {"safety_gate_passed": True, "regression_gate_passed": True}
 
     def score_proposal(self, competition_id: str, proposal_id: str, score: float) -> dict[str, Any]:
-        comp = self.competitions[competition_id]
+        comp = self._competition(competition_id)
         if not (comp.safety_gate_passed and comp.regression_gate_passed):
             raise CongressError("GATE", "hard safety/regression gates precede scoring")
         prop = comp.proposals[proposal_id]
@@ -965,8 +992,10 @@ class Phase5Engine:
         return dict(prop)
 
     def select_proposal(self, competition_id: str, selector: str, proposal_id: str) -> dict[str, Any]:
-        comp = self.competitions[competition_id]
+        comp = self._competition(competition_id)
         self._principal(selector)
+        if self._subject_aurum(selector):
+            raise CongressError("AURUM", "AURUM VITA isolation: selection refused")
         if proposal_id not in comp.proposals:
             raise CongressError("NOT_FOUND", "proposal")
         comp.selections[selector] = proposal_id
@@ -974,7 +1003,16 @@ class Phase5Engine:
         return {"selector": selector, "proposal_id": proposal_id}
 
     def review_proposal(self, competition_id: str, reviewer: str, proposal_id: str, note: str) -> dict[str, Any]:
-        comp = self.competitions[competition_id]
+        comp = self._competition(competition_id)
+        self._principal(reviewer)
+        if self._subject_aurum(reviewer):
+            raise CongressError("AURUM", "AURUM VITA isolation: review refused")
+        if proposal_id not in comp.proposals:
+            raise CongressError("NOT_FOUND", "proposal")
+        if comp.proposals[proposal_id]["submitter"] == reviewer:
+            raise CongressError("SEPARATION", "proposal reviewer must be independent of the submitter")
+        if not str(note or "").strip():
+            raise CongressError("GATE", "review note must be entered explicitly")
         row = {"reviewer": reviewer, "proposal_id": proposal_id, "note": note, "ts": time.time()}
         comp.reviews.append(row)
         self.persist()
@@ -988,7 +1026,10 @@ class Phase5Engine:
         *,
         fuse: bool = False,
     ) -> dict[str, Any]:
-        comp = self.competitions[competition_id]
+        comp = self._competition(competition_id)
+        self._principal(verifier)
+        if self._subject_aurum(verifier):
+            raise CongressError("AURUM", "AURUM VITA isolation: acceptance refused")
         if not (comp.safety_gate_passed and comp.regression_gate_passed):
             raise CongressError("GATE", "acceptance requires safety/regression gates")
         for pid in proposal_ids:

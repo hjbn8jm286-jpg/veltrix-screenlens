@@ -187,8 +187,8 @@ struct CongressOverviewPane: View {
                 HStack(alignment: .top, spacing: 12) {
                     VLensMetricCard(title: L("进行中的会议"), value: "\(congresses.filter { CongressJSON.string($0["lifecycle"]) == "active" }.count)", footnote: L("来自引擎快照，空库为 0"))
                     VLensMetricCard(title: L("已注册主体"), value: "\(principals.count)", footnote: L("local-ed25519-attest"))
-                    VLensMetricCard(title: L("复合主体"), value: "\(CongressJSON.dict(phase5["composites"]).count)", footnote: L("COMPOSITIO candidate_local"))
-                    VLensMetricCard(title: L("竞争域"), value: "\(CongressJSON.dict(phase5["competitions"]).count)", footnote: L("CERTAMEN candidate_local"))
+                    VLensMetricCard(title: L("复合主体"), value: "\(CongressJSON.dict(phase5["composites"]).count)", footnote: "COMPOSITIO \(CongressJSON.string(flags["phase5_status"]))")
+                    VLensMetricCard(title: L("竞争域"), value: "\(CongressJSON.dict(phase5["competitions"]).count)", footnote: "CERTAMEN \(CongressJSON.string(flags["phase5_status"]))")
                 }
                 HStack(spacing: 8) {
                     Button(L("新建会议"), action: onNewCongress).buttonStyle(.borderedProminent)
@@ -201,8 +201,8 @@ struct CongressOverviewPane: View {
                         VLensStatusPill(text: "P2 Persona", tone: .green)
                         VLensStatusPill(text: "P3 SPECTRUM", tone: .green)
                         VLensStatusPill(text: "P4 PROMETHEUS", tone: .green)
-                        VLensStatusPill(text: "P5 \(CongressJSON.string(flags["phase5_status"]))", tone: .blue)
-                        VLensStatusPill(text: "P6 \(CongressJSON.string(flags["phase6_status"]).isEmpty ? "candidate_local" : CongressJSON.string(flags["phase6_status"]))", tone: .blue)
+                        VLensStatusPill(text: "P5 \(CongressJSON.string(flags["phase5_status"]))", tone: CongressJSON.string(flags["phase5_status"]) == "accepted_local" ? .green : .blue)
+                        VLensStatusPill(text: "P6 \(CongressJSON.string(flags["phase6_status"]).isEmpty ? "candidate_local" : CongressJSON.string(flags["phase6_status"]))", tone: CongressJSON.string(flags["phase6_status"]) == "accepted_local" ? .green : .blue)
                     }
                 }
                 DisclosureGroup(isExpanded: $showProbes) {
@@ -212,6 +212,7 @@ struct CongressOverviewPane: View {
                         probeLine("Prisma missing", CongressJSON.strings(CongressJSON.dict(probes["formal_prisma"])["missing"]).joined(separator: ", "))
                         probeLine("VHub", CongressJSON.string(CongressJSON.dict(probes["vhub"])["status"]))
                         probeLine("Bridge", CongressJSON.string(CongressJSON.dict(probes["bridge"])["cross_system_execution"]))
+                        probeLine("Bridge remote WAN", CongressJSON.string(CongressJSON.dict(probes["bridge"])["remote_wan"]))
                         probeLine("Bridge loopback", CongressJSON.string(CongressJSON.dict(CongressJSON.dict(probes["bridge"])["loopback"])["implementation"]))
                         probeLine("media tracks live", CongressJSON.string(CongressJSON.dict(snap["media_tracks"])["live_count"]))
                         probeLine("native_vid remaining", CongressJSON.string(flags["native_vid_remaining"]))

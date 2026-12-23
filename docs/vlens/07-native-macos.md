@@ -45,11 +45,12 @@
 - `native_vid` 仅在本机 V-ID 服务完成 challenge / attest / verify 且服务仍可达时为 true。密钥优先写入 macOS Keychain；Keychain 失败时如实记录 storage。
 - `media_multi_track=LOCAL_READY` 仅在本机 MeetingService / LiveKit 房间完成真实 audio、video、screen 多轨收发后成立。远程 LiveKit 需用户配置，未配置时保持 `not_configured`。
 - `bridge_cross_system=LOCAL_READY` 仅在本机两个桥接进程完成 Ed25519 配对和签名事件同步后成立。这不是跨机器放行。
-- Phase 5 已作为本机候选启动：`phase5_started=true`，`phase5_status=candidate_local`
-- Phase 6 已作为本机候选启动：`phase6_started=true`，`phase6_status=candidate_local`。多元认知保留异议，不强制共识；决策复审用哈希链回原始决议且不覆盖原文；授权共享认知要求显式 `owner_grant` 与范围，撤销后拒绝读取，并拒绝复制私钥。这不是生产放行。
+- Phase 5 本机验收：`phase5_started=true`。只有 `phase_acceptance.json` 记录全部 Phase 5 门禁通过，且指纹对应当前 `phase5.py` / `phase6.py` / 宿主代码时，`phase5_status=accepted_local`。否则保持 `candidate_local`。
+- Phase 6 本机验收：同样规则得到 `phase6_status=accepted_local`。多元认知保留异议，不强制共识；决策复审用哈希链回原始决议且不覆盖原文，关闭后可再次核验，篡改决议正文或链接哈希会被拒绝；授权共享认知要求显式 `owner_grant` 与范围，撤销后拒绝读取，并拒绝复制私钥。这不是生产放行。
+- `production_clearance` 仍为 false。它不由 Phase 5/6 本机验收单独打开。当前仍要求 `live_market=0` 之外的生产条件：Formal Prisma 正式接入、`formal_veritas`、以及用户配置的远程端点。本机验收不会改写这些标志。
 - Opera 会议交接已接到本机 MeetingService：仅 `relation_state=Active` 且 `vita_auto=0` 可签发短时 `temp_auth` 和用户勾选的最小会议授权。`Paused` 返回 `E_BUSY`，`isolation=aurum_vita` 被拒绝。离开或撤销会立即作废 `temp_auth`、会议授权和对应会议会话。
 - 媒体多轨 `PARTIAL`
-- Bridge 跨系统 `BLOCKED`
+- Bridge 探测读取本机 `127.0.0.1:7792` 与 `7793`。节点未启动时为 `not_started`，节点已起但本库尚未核验时为 `unverified`，双进程配对和签名事件同步完成后为 `LOCAL_READY`。远程 WAN 节点保持 `awaiting_user_config`，不把本机桥接写成跨机器放行。
 - Formal Prisma / spectrum-bridge / lumen-congress 按发现路径探测；缺失则显示 BLOCKED 和 missing 列表，不伪造投影。测试覆盖合同校验和缺失诊断。
 - 外部资源账本已从本仓库删除，界面不再显示该项
 - PrismaCompat 仍只用于 Phase 0–1 快照，标记 `PRISMA_COMPAT_ADAPTER_NOT_FORMAL_INTEGRATION`
@@ -62,7 +63,7 @@ P1a 原生协作入口（三类身份接入既有媒体房间事件）仍未按 
 
 1. 在具备 Prisma / spectrum-bridge 的机器上接通 Formal Prisma 投影，替换“仅宿主 SPECTRUM 记录”。
 2. 接通真实 V-ID 前继续拒绝把字符串当身份。
-3. Phase 6 目前是本机候选 `candidate_local`，不是生产验收。
+3. Phase 6 本机验收通过后状态为 `accepted_local`，仍不是生产放行。
 4. 再把 UNIVERSAL CONGRESS 会议与既有 LiveKit 媒体房间做显式关联。
-5. Phase 5 目前是本机候选，不是生产放行，也不是 Native V-ID / Formal Prisma。界面已改为用户驱动的门禁流程，但仍不是生产验收。
+5. Phase 5 本机验收通过后状态为 `accepted_local`。它仍不是生产放行，也不是 Formal Prisma。界面继续走用户驱动的门禁，调用能力前需要一条未撤销、未过期的显式能力授予。
 6. 未标记 `isolation=aurum_vita` 的普通显示名主体不会被硬拦截。SPECTRUM 文件主体和合同 ID 若不是 Persona 主体，也不在该分类范围内。

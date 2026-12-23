@@ -62,6 +62,7 @@ class DecisionReview:
     status: str = "open"
     counter_evidence: list[dict[str, Any]] = field(default_factory=list)
     outcome: str = ""
+    amendment: str = ""
     outcome_sha256: str = ""
     link_sha256: str = ""
 
@@ -212,10 +213,54 @@ class Phase6Engine:
             raise CongressError("GATE", "amended outcome requires explicit amendment text")
         review.status = "closed"
         review.outcome = outcome
+        review.amendment = amendment
         review.outcome_sha256 = _sha({"review_id": review_id, "outcome": outcome, "amendment": amendment, "original": decision.sha256})
         review.link_sha256 = _sha({"original_sha256": decision.sha256, "outcome_sha256": review.outcome_sha256})
         self._log("review_close", review_id=review_id, outcome=outcome, link_sha256=review.link_sha256)
-        return asdict(review) | {"original_unchanged": True, "original_sha256": decision.sha256, "original_body": decision.body}
+        verified = self.verify_review_chain(review_id)
+        return asdict(review) | {
+            "original_unchanged": True,
+            "original_sha256": decision.sha256,
+            "original_body": decision.body,
+            "chain_ok": verified["ok"],
+        }
+
+    def verify_review_chain(self, review_id: str) -> dict[str, Any]:
+        review = self._review(review_id)
+        decision = self._decision(review.decision_id)
+        expected_decision = _sha({"decision_id": decision.decision_id, "body": decision.body})
+        if decision.sha256 != expected_decision or review.original_sha256 != decision.sha256:
+            raise CongressError("HASH", "decision hash chain broken")
+        for item in review.counter_evidence:
+            expected_item = _sha({"body": item.get("body"), "subject": item.get("subject")})
+            if item.get("sha256") != expected_item:
+                raise CongressError("HASH", "counter-evidence hash chain broken")
+        if review.status != "closed":
+            return {"ok": True, "review_id": review_id, "status": review.status, "original_sha256": decision.sha256}
+        if not review.outcome_sha256 or not review.link_sha256:
+            raise CongressError("HASH", "closed review is missing hash links")
+        expected_outcome = _sha(
+            {
+                "review_id": review_id,
+                "outcome": review.outcome,
+                "amendment": review.amendment,
+                "original": decision.sha256,
+            }
+        )
+        if review.outcome_sha256 != expected_outcome:
+            raise CongressError("HASH", "review outcome hash does not match the recorded outcome")
+        expected_link = _sha({"original_sha256": decision.sha256, "outcome_sha256": review.outcome_sha256})
+        if review.link_sha256 != expected_link:
+            raise CongressError("HASH", "review link hash does not match the original decision")
+        return {
+            "ok": True,
+            "review_id": review_id,
+            "status": review.status,
+            "original_sha256": decision.sha256,
+            "outcome_sha256": review.outcome_sha256,
+            "link_sha256": review.link_sha256,
+            "original_unchanged": True,
+        }
 
     def create_artifact(self, *, owner: str, congress_id: str, body: str, scope: list[str], rights_ok: bool) -> dict[str, Any]:
         self._require_thawed(congress_id)

@@ -122,7 +122,7 @@ func vlensTone(for status: String) -> Color {
     switch status.uppercased() {
     case "BLOCKED", "NOT_STARTED", "FALSE", "NOT_IMPLEMENTED": return .orange
     case "PARTIAL", "CANDIDATE_LOCAL", "JOURNAL_LOCAL": return .blue
-    case "AVAILABLE", "OK", "TRUE", "IMPLEMENTED", "ACTIVE": return .green
+    case "AVAILABLE", "OK", "TRUE", "IMPLEMENTED", "ACTIVE", "ACCEPTED_LOCAL", "LOCAL_READY": return .green
     default: return .secondary
     }
 }

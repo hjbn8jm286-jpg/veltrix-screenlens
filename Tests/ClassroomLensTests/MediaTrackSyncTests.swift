@@ -48,7 +48,9 @@ final class MediaTrackSyncTests: XCTestCase {
         XCTAssertEqual(ready["event"] as? String, "ready")
         XCTAssertEqual((ready["flags"] as? [String: Any])?["media_multi_track"] as? String, "PARTIAL")
         XCTAssertEqual((ready["flags"] as? [String: Any])?["native_vid"] as? Bool, false)
-        XCTAssertEqual((ready["flags"] as? [String: Any])?["bridge_cross_system"] as? String, "BLOCKED")
+        let bridgeFlag = (ready["flags"] as? [String: Any])?["bridge_cross_system"] as? String
+        XCTAssertTrue(bridgeFlag == "not_started" || bridgeFlag == "unverified")
+        XCTAssertNotEqual(bridgeFlag, "LOCAL_READY")
 
         _ = try call("1", "media_track_sync", MediaTrackSync.event("publish", meetingID: "room-swift", owner: "mac", kind: "audio", trackKey: "lk-audio"))
         _ = try call("2", "media_track_sync", MediaTrackSync.event("publish", meetingID: "room-swift", owner: "mac", kind: "video", trackKey: "lk-video"))

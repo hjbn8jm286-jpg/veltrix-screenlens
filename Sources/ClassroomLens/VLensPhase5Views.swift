@@ -20,6 +20,10 @@ struct VLensCompositioPane: View {
     @State private var domainAllows = false
     @State private var runtimeAllows = false
     @State private var invokeCost = "0"
+    @State private var grantProvider = ""
+    @State private var grantConsumer = ""
+    @State private var grantCapability = "review"
+    @State private var revokeGrantID = ""
     @State private var settleBudget = false
     @State private var taskID = ""
     @State private var obligation = ""
@@ -80,6 +84,38 @@ struct VLensCompositioPane: View {
                     labeled("members", CongressJSON.strings(selected["members"]).joined(separator: ", "))
                     labeled("declared", CongressJSON.strings(selected["declared_capabilities"]).joined(separator: ", "))
                     labeled("delegations", delegationSummary(selected["member_delegations"]))
+                    VLensCard(title: L("显式能力授予")) {
+                        Picker(L("授予方"), selection: $grantProvider) {
+                            Text(L("选择授予方")).tag("")
+                            ForEach(CongressJSON.strings(selected["members"]), id: \.self) { Text($0).tag($0) }
+                        }
+                        Picker(L("接受方"), selection: $grantConsumer) {
+                            Text(L("选择接受方")).tag("")
+                            ForEach(CongressJSON.strings(selected["members"]), id: \.self) { Text($0).tag($0) }
+                        }
+                        Picker(L("授予能力"), selection: $grantCapability) {
+                            ForEach(CongressJSON.strings(selected["declared_capabilities"]), id: \.self) { Text($0).tag($0) }
+                        }
+                        Button(L("写入能力授予")) {
+                            engine.call("phase5_grant_capability", args: [
+                                "provider": grantProvider,
+                                "consumer": grantConsumer,
+                                "capability": grantCapability,
+                            ])
+                        }
+                        .disabled(grantProvider.isEmpty || grantConsumer.isEmpty || grantProvider == grantConsumer)
+                        let grants = CongressJSON.dict(CongressJSON.dict(engine.snapshot["phase5"])["capability_grants"])
+                        ForEach(grants.keys.sorted(), id: \.self) { grantID in
+                            let row = CongressJSON.dict(grants[grantID])
+                            Text(grantID + " · " + CongressJSON.string(row["capability"]) + " · revoked=" + (CongressJSON.bool(row["revoked"]) ? "true" : "false"))
+                                .font(.caption)
+                        }
+                        TextField(L("要撤销的授予 ID"), text: $revokeGrantID)
+                        Button(L("撤销能力授予")) {
+                            engine.call("phase5_revoke_capability", args: ["grant_id": revokeGrantID])
+                        }
+                        .disabled(revokeGrantID.isEmpty)
+                    }
                     VLensCard(title: L("调用能力")) {
                         Picker(L("调用主体"), selection: $invokeActor) {
                             Text(L("选择成员或代表")).tag("")
@@ -671,6 +707,7 @@ struct VLensCertamenPane: View {
     @State private var selectedProposal = ""
     @State private var scoreText = ""
     @State private var reviewNote = ""
+    @State private var reviewer = ""
     @State private var verifier = ""
     @State private var fuse = false
     @State private var acceptIDs: Set<String> = []
@@ -740,12 +777,22 @@ struct VLensCertamenPane: View {
                     }
                     TextField(L("方案正文"), text: $proposal)
                     Button(L("提交方案")) {
-                        engine.call("phase5_certamen_submit", args: [
-                            "competition_id": CongressJSON.string(row["competition_id"]),
-                            "submitter": submitter,
-                            "body": proposal,
-                            "domain_id": CongressJSON.string(row["domain_id"]),
-                        ])
+                        let competitionID = CongressJSON.string(row["competition_id"])
+                        let domainID = CongressJSON.string(row["domain_id"])
+                        let body = proposal
+                        let who = submitter
+                        engine.call("phase5_evidence_digest", args: ["body": body]) { result in
+                            guard case .success(let reply) = result,
+                                  let payload = reply["result"] as? [String: Any],
+                                  let digest = payload["sha256"] as? String else { return }
+                            engine.call("phase5_certamen_submit", args: [
+                                "competition_id": competitionID,
+                                "submitter": who,
+                                "body": body,
+                                "domain_id": domainID,
+                                "evidence_sha256": digest,
+                            ])
+                        }
                     }
                     .disabled(proposal.isEmpty || submitter.isEmpty)
                 }
@@ -795,16 +842,24 @@ struct VLensCertamenPane: View {
                         ])
                     }
                     .disabled(selectedProposal.isEmpty)
+                    Picker(L("独立评审者"), selection: $reviewer) {
+                        Text(L("选择非提交者")).tag("")
+                        ForEach(principals, id: \.principalPickID) { p in
+                            Text("\(CongressJSON.string(p["display"])) · \(CongressJSON.string(p["entity_id"]))")
+                                .tag(CongressJSON.string(p["entity_id"]))
+                        }
+                    }
                     TextField(L("评审意见"), text: $reviewNote)
                     Button(L("评审")) {
                         engine.call("phase5_certamen_advance", args: [
                             "competition_id": CongressJSON.string(row["competition_id"]),
                             "step": "review",
                             "proposal_id": selectedProposal,
+                            "reviewer": reviewer,
                             "note": reviewNote,
                         ])
                     }
-                    .disabled(selectedProposal.isEmpty)
+                    .disabled(selectedProposal.isEmpty || reviewer.isEmpty || reviewNote.isEmpty)
                 }
                 VLensCard(title: L("独立验收")) {
                     Picker(L("独立验收者"), selection: $verifier) {

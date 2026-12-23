@@ -191,7 +191,8 @@ class TestPhase6(unittest.TestCase):
         self.assertEqual(flags["live_market"], 0)
         self.assertFalse(flags["native_vid"])
         self.assertEqual(flags["media_multi_track"], "PARTIAL")
-        self.assertEqual(flags["bridge_cross_system"], "BLOCKED")
+        self.assertIn(flags["bridge_cross_system"], {"not_started", "unverified"})
+        self.assertNotEqual(flags["bridge_cross_system"], "LOCAL_READY")
         human = host.handle("register_subject", {"kind": "human", "display": "Op", "isolation": ""})
         host.handle("set_operator", {"entity_id": human["entity_id"]})
         with self.assertRaises(CongressError) as ctx:

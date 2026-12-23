@@ -68,17 +68,23 @@ class TestPhase5(unittest.TestCase):
         self.assertEqual(ctx.exception.code, "OWNER")
         with self.assertRaises(CongressError) as ctx:
             self.engine.invoke_composite(out["composite_id"], self.agent_a.entity_id, "review", owner_grant=True, domain_allows=False)
+        self.assertEqual(ctx.exception.code, "GRANT")
+        self.engine.grant_capability(self.agent_b.entity_id, self.agent_a.entity_id, "review")
+        with self.assertRaises(CongressError) as ctx:
+            self.engine.invoke_composite(out["composite_id"], self.agent_a.entity_id, "review", owner_grant=True, domain_allows=False)
         self.assertEqual(ctx.exception.code, "DOMAIN")
         ok = self.engine.invoke_composite(out["composite_id"], self.agent_a.entity_id, "review", owner_grant=True, cost=1)
         self.assertFalse(ok["permission_union"])
 
     def test_duplicate_exec_and_budget(self) -> None:
         out = self._compose(budget_reserved=1)
+        self.engine.grant_capability(self.agent_b.entity_id, self.agent_a.entity_id, "review")
         self.engine.invoke_composite(out["composite_id"], self.agent_a.entity_id, "review", owner_grant=True, cost=1)
         with self.assertRaises(CongressError) as ctx:
             self.engine.invoke_composite(out["composite_id"], self.agent_a.entity_id, "review", owner_grant=True, cost=0)
         self.assertEqual(ctx.exception.code, "DUPLICATE_EXEC")
         out2 = self._compose(budget_reserved=0)
+        self.engine.grant_capability(self.agent_b.entity_id, self.agent_a.entity_id, "review")
         with self.assertRaises(CongressError) as ctx:
             self.engine.invoke_composite(out2["composite_id"], self.agent_a.entity_id, "review", owner_grant=True, cost=1)
         self.assertEqual(ctx.exception.code, "BUDGET")
@@ -487,6 +493,11 @@ class TestPhase5(unittest.TestCase):
         again = Phase5Engine(self.root / "p5", principals=self.ids.principals)
         self.assertIn(out["composite_id"], again.composites)
         self.assertEqual(again.snapshot()["phase5_status"], "candidate_local")
+        grant = self.engine.grant_capability(self.agent_b.entity_id, self.agent_a.entity_id, "review")
+        self.engine.revoke_capability(grant["grant_id"])
+        with self.assertRaises(CongressError) as ctx:
+            self.engine.invoke_composite(out["composite_id"], self.agent_a.entity_id, "review", owner_grant=True)
+        self.assertEqual(ctx.exception.code, "GRANT")
 
 
 if __name__ == "__main__":

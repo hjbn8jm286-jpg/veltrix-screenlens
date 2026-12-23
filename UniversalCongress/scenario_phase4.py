@@ -236,7 +236,7 @@ def run_phase4(evidence_dir: Path) -> dict[str, Any]:
     step(
         "bridge_matrix",
         {
-            "ok": bridge["cross_system_execution"] == "BLOCKED" and bridge["simulated_remote"] is False,
+            "ok": bridge["cross_system_execution"] in {"not_started", "unverified", "LOCAL_READY"} and bridge["simulated_remote"] is False and bridge.get("remote_wan") == "awaiting_user_config",
             **bridge,
         },
     )
