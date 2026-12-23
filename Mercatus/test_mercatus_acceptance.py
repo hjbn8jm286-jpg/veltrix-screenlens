@@ -1,21 +1,21 @@
-"""Chapter 16 Mandatory Acceptance Scenario — VTX MERCATUS End-to-End Test.
+"""Chapter 16 Mandatory Acceptance Scenario — local bot market End-to-End Test.
 
 Executes every single mandatory requirement end-to-end with ZERO mocks:
-1. Real compiled Rust `vtx-mercatus` double-entry integer ledger (`live_market_enabled = false`).
+1. Real compiled Rust `local-budget` double-entry integer ledger (`live_market_enabled = false`).
 2. Registers 3 distinct independent Bots AND hard-rejects a 4th prompt-only fake bot.
 3. Hires the 3 Bots with Self-Funded, User-Funded, and Budgeted modes respectively.
-4. Issues 3 independent Ed25519 V-Agent Passports via V-ID + VTX native passports.
+4. Issues 3 independent Ed25519 V-Agent Passports via V-ID + local-budget native passports.
 5. Admits ALL 3 Market Bots + 1 preserved Plugin Entity + 1 Human Host into the SAME V-Lens meeting.
 6. Binds distinct applications/plugins & least-privilege tools to each Bot (and proves unauthorized
    tool access, wildcard permission, cross-hirer context leakage, bot-hiring-bot, and AURUM IV are blocked).
 7. Proves 3 real independent OS subprocesses (3 distinct PIDs, isolated workspaces, real local
    Ollama inference (default `gpt-oss-20b:latest`, override via VLENS_TEST_OLLAMA_MODEL) with real token telemetry + real sandboxed plugin tools).
 8. Forms meeting resolution -> user-authorized task creation -> Bots execute real tasks & return SHA-256 artifacts.
-9. Real-time VTX metering across distinct funding sources & distinct model-level rate cards.
+9. Real-time local-budget metering across distinct funding sources & distinct model-level rate cards.
 10. Triggers budget exhaustion on Budgeted Bot -> verifies safe inference stop + saved checkpoint + no auto-top-up.
 11. Revokes one Bot's meeting passport -> verifies immediate meeting access denial while base V-ID remains intact.
 12. Tests cross-node V-Federation Treaty Bot collaboration + AURUM IV firewall.
-13. Ends meeting -> atomic VTX settlement & unspent budget refund + conservation & SHA-256 audit verification.
+13. Ends meeting -> atomic local-budget settlement & unspent budget refund + conservation & SHA-256 audit verification.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ for _sub in ("identity", "treaty", "genesis", "core"):
 
 from Mercatus.bot_market_bridge import VLensMercatusOrchestrator  # noqa: E402
 from Mercatus.plugin_binding import PluginBindingError  # noqa: E402
-from Mercatus.vtx_client import VtxMercatusError  # noqa: E402
+from Mercatus.local_budget import LocalBudgetError  # noqa: E402
 from veltrix_identity.agent_passport import PassportError, VAgentPassportAuthority  # noqa: E402
 from veltrix_treaty.mercatus_federation import (  # noqa: E402
     BotFederationTreaty,
@@ -59,19 +59,19 @@ class TestWorkerTelemetry(unittest.TestCase):
                 _call_local_ollama("fixture", "question")
 
 
-class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
+class TestLocalBudgetChapter16Acceptance(unittest.TestCase):
     def test_chapter16_full_mandatory_acceptance_scenario(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="vtx_mercatus_c16_") as tmp:
+        with tempfile.TemporaryDirectory(prefix="local_budget_c16_") as tmp:
             orch = VLensMercatusOrchestrator(tmp, node_id="vos-node-alpha")
             try:
                 # 0. Verify experimental economy boundary (live_market = 0) & 4 markets
-                init_st = orch.vtx.status()
+                init_st = orch.budget.status()
                 self.assertFalse(init_st["live_market_enabled"])
                 self.assertEqual(init_st["market_count"], 4)
                 self.assertTrue(init_st["conservation_ok"])
 
                 # 1. Hard-reject prompt-only role template masquerading as independent Bot
-                with self.assertRaises(VtxMercatusError) as prompt_err:
+                with self.assertRaises(LocalBudgetError) as prompt_err:
                     orch.register_catalog_bot(
                         agent_id="fake_prompt_role",
                         vendor_id="vendor_alpha",
@@ -149,7 +149,7 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
                 )
 
                 # 2. Create V-Lens meeting (Channel 1: Human Host Alice)
-                room = orch.create_meeting("VTX Mercatus Chapter 16 Mandatory Acceptance", host_name="Alice")
+                room = orch.create_meeting("local bot market Chapter 16 Mandatory Acceptance", host_name="Alice")
 
                 # 3. Preserve original Plugin Entity channel (Channel 3: Plugin Entity)
                 pe = orch.join_plugin_entity_channel("V-Mail-PluginEntity")
@@ -214,8 +214,8 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
                 self.assertEqual(tool_deny.exception.code, "tool_permission_denied")
 
                 # Verify Bot cannot hire another Bot
-                with self.assertRaises(VtxMercatusError) as bot_hire_deny:
-                    orch.vtx.hire_bot(
+                with self.assertRaises(LocalBudgetError) as bot_hire_deny:
+                    orch.budget.hire_bot(
                         hirer=2,
                         agent_id="bot_security",
                         meeting=room["room_id"][:24],
@@ -253,7 +253,7 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
 
                 # Authorized plugin tool invocations succeed inside isolated contexts
                 t1 = orch.bot_invoke_plugin_tool(
-                    "bot_architect", "code_lens", "ast_scan", {"target": "crates/vtx/src/mercatus.rs"}, idem="tool-1"
+                    "bot_architect", "code_lens", "ast_scan", {"target": "local-budget-note"}, idem="tool-1"
                 )
                 t2 = orch.bot_invoke_plugin_tool(
                     "bot_security", "sec_lens", "policy_audit", {"rules": ["no_float", "no_aurum"]}, idem="tool-2"
@@ -301,7 +301,7 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
                 # 7. Simulate budget exhaustion on Budgeted Bot (bot_treasury, cap=65) using higher-tier rate card
                 #    First call consumes 55 units (1000 in + 1000 out + tool) -> leaves <= 10 units;
                 #    Next inference exceeds remaining cap -> BudgetExhausted + safe stop + saved checkpoint!
-                with self.assertRaises(VtxMercatusError) as exh:
+                with self.assertRaises(LocalBudgetError) as exh:
                     orch.authorize_and_execute_task(
                         agent_id="bot_treasury",
                         title="Heavy Reasoning Forecast Exceeding Cap",
@@ -324,10 +324,10 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
                 self.assertEqual(cp_data["reason"], "budget_exhausted")
 
                 # Verify halted Bot refuses any further inference requests and cannot self-top-up!
-                with self.assertRaises(VtxMercatusError):
+                with self.assertRaises(LocalBudgetError):
                     orch.bot_speak_with_real_inference("bot_treasury", "Should be blocked", idem="inf-blocked")
-                with self.assertRaises(VtxMercatusError) as topup_deny:
-                    orch.vtx.topup(approver=2, budget_id=s_budget.budget_id, extra=500, idem="auto-top", actor_bot=True)
+                with self.assertRaises(LocalBudgetError) as topup_deny:
+                    orch.budget.topup(approver=2, budget_id=s_budget.budget_id, extra=500, idem="auto-top", actor_bot=True)
                 self.assertEqual(topup_deny.exception.error, "privilege_escalation_or_forbidden_action")
 
                 # 8. Revoke bot_security's meeting passport mid-meeting -> immediate denial while base V-ID stays intact!
@@ -381,16 +381,16 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
 
                 # 11. End meeting -> settle all 3 contracts, refund unspent budgets, verify conservation & audit!
                 end_report = orch.end_meeting_and_settle()
-                final_vtx = end_report["vtx_final_status"]
-                self.assertFalse(final_vtx["live_market_enabled"])
-                self.assertTrue(final_vtx["conservation_ok"])
-                self.assertTrue(final_vtx["audit_ok"])
-                self.assertEqual(final_vtx["hirer_frozen"], 0)
-                self.assertEqual(final_vtx["vendor_alpha_frozen"], 0)
+                final_budget = end_report["budget_final_status"]
+                self.assertFalse(final_budget["live_market_enabled"])
+                self.assertTrue(final_budget["conservation_ok"])
+                self.assertTrue(final_budget["audit_ok"])
+                self.assertEqual(final_budget["hirer_frozen"], 0)
+                self.assertEqual(final_budget["vendor_alpha_frozen"], 0)
                 # All 3 funding sources separately metered & non-zero!
-                self.assertGreater(final_vtx["self_funded_spent"], 0)
-                self.assertGreater(final_vtx["user_funded_spent"], 0)
-                self.assertGreater(final_vtx["budgeted_spent"], 0)
+                self.assertGreater(final_budget["self_funded_spent"], 0)
+                self.assertGreater(final_budget["user_funded_spent"], 0)
+                self.assertGreater(final_budget["budgeted_spent"], 0)
                 # Base identities of all 3 Bots remain intact after meeting end!
                 for aid in ("bot_architect", "bot_security", "bot_treasury"):
                     self.assertIsNotNone(orch.vid.get_agent_identity(aid))
@@ -400,14 +400,14 @@ class TestVtxMercatusChapter16Acceptance(unittest.TestCase):
                     json.dumps(
                         {
                             "pids": sorted(pids),
-                            "self_funded_spent": final_vtx["self_funded_spent"],
-                            "user_funded_spent": final_vtx["user_funded_spent"],
-                            "budgeted_spent": final_vtx["budgeted_spent"],
-                            "meter_events": final_vtx["meter_events"],
+                            "self_funded_spent": final_budget["self_funded_spent"],
+                            "user_funded_spent": final_budget["user_funded_spent"],
+                            "budgeted_spent": final_budget["budgeted_spent"],
+                            "meter_events": final_budget["meter_events"],
                             "refunds": {k: v["refunded_units"] for k, v in end_report["settlements"].items()},
-                            "conservation_ok": final_vtx["conservation_ok"],
-                            "audit_ok": final_vtx["audit_ok"],
-                            "live_market_enabled": final_vtx["live_market_enabled"],
+                            "conservation_ok": final_budget["conservation_ok"],
+                            "audit_ok": final_budget["audit_ok"],
+                            "live_market_enabled": final_budget["live_market_enabled"],
                         }
                     ),
                 )

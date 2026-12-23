@@ -1,13 +1,13 @@
-"""Chapters 5, 6, 7, 8, 14, 15 & 18 — VTX Bot Market, 3-Channel Participants, V-Agent Passport & Decoupled App-Bot Hub.
+"""Chapters 5, 6, 7, 8, 14, 15 & 18 — local-budget Bot Market, 3-Channel Participants, V-Agent Passport & Decoupled App-Bot Hub.
 
 Directly reuses:
-- Compiled Rust `vtx-mercatus` binary (`Mercatus.vtx_client.VtxMercatusClient`, `live_market=0`)
+- Compiled Rust `local-budget` binary (`Mercatus.local_budget.LocalBudgetClient`, `live_market=0`)
 - Real Ed25519 `VAgentPassportAuthority` (`veltrix_identity.agent_passport`)
 - Real `BotFederationTreaty` (`veltrix_treaty.mercatus_federation`)
 - Real independent OS subprocess Bot workers (`Mercatus/bot_worker.py`)
 - Existing `ApplicationSubjectManager` (`Nexus.app_subjects`)
 
-NEVER creates a parallel resource economy ledger; ALL budgets, metering & settlement live in VTX.
+NEVER creates a parallel resource economy ledger; ALL budgets, metering & settlement live in local-budget.
 """
 from __future__ import annotations
 
@@ -23,8 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from Mercatus.vtx_client import VtxMercatusClient, VtxMercatusError
-from . import ensure_federation_paths, locate_vtx_mercatus_binary
+from Mercatus.local_budget import LocalBudgetClient, LocalBudgetError
+from . import ensure_federation_paths
 
 ensure_federation_paths()
 from veltrix_identity.agent_passport import (  # noqa: E402
@@ -45,7 +45,7 @@ from veltrix_treaty.mercatus_federation import (  # noqa: E402
 APP_BOT_MODES = frozenset({
     "auto_ephemeral",
     "existing_long_lived",
-    "vtx_hired",
+    "budget_hired",
     "org_dedicated",
     "private_bot",
     "external_agent",
@@ -60,7 +60,7 @@ class PassportCopyImpersonationError(PermissionError):
 
 
 class BudgetExhaustedError(PermissionError):
-    """Raised when a VTX Bot/Meeting/Task/Domain/Plugin/Bridge/VM budget reaches its cap (no auto-topup)."""
+    """Raised when a local-budget Bot/Meeting/Task/Domain/Plugin/Bridge/VM budget reaches its cap (no auto-topup)."""
 
 
 @dataclass
@@ -68,7 +68,7 @@ class CongressusPassportEnvelope:
     """Chapter 7 — 12-field bound temporary meeting passport with holder key-binding & replay protection."""
 
     passport: VAgentPassport
-    vtx_passport_id: int
+    budget_passport_id: int
     domain_id: str
     data_scope: str
     holder_public_key_b64: str
@@ -90,7 +90,7 @@ class CongressusPassportEnvelope:
             "expiration": self.passport.expires_at,
             "signature": self.passport.signature_b64,
             "passport_id": self.passport.passport_id,
-            "vtx_passport_id": self.vtx_passport_id,
+            "budget_passport_id": self.budget_passport_id,
             "did": self.passport.did,
             "funding_mode": self.passport.funding_mode,
             "holder_proof_b64": self.holder_proof_b64,
@@ -104,7 +104,7 @@ class HiredMarketAgent:
     vendor_id: str
     role: str
     funding_mode: str
-    vtx_funding_mode: str
+    budget_funding_mode: str
     contract_id: int
     envelope: CongressusPassportEnvelope
     context_namespace: str
@@ -118,14 +118,13 @@ class HiredMarketAgent:
 
 
 class CongressusPassportMarketHub:
-    """Unified VTX Bot Market + 3-Channel Meeting Participant + V-Agent Passport + Decoupled App-Bot Hub."""
+    """Unified local-budget Bot Market + 3-Channel Meeting Participant + V-Agent Passport + Decoupled App-Bot Hub."""
 
     def __init__(self, run_dir: Path, *, node_id: str = "vos-congressus-alpha"):
         self.run_dir = Path(run_dir).resolve()
         self.run_dir.mkdir(parents=True, exist_ok=True)
-        self.vtx_bin = locate_vtx_mercatus_binary()
-        self.vtx = VtxMercatusClient(self.run_dir / "vtx-state", binary=self.vtx_bin)
-        self.vtx_init = self.vtx.init()
+        self.budget = LocalBudgetClient(self.run_dir / "local-budget-state")
+        self.budget_init = self.budget.init()
         self.node_id = node_id
         self.authority = VAgentPassportAuthority(node_id=node_id)
         self.federation_bridge = FederatedBotBridge(local_node_id=node_id, authority=self.authority)
@@ -155,7 +154,7 @@ class CongressusPassportMarketHub:
         rec["entry_hash"] = eh
         self.audit_log.append(rec)
 
-    # ---------- Chapter 14: Multi-Scope Budget Guard (Unified with VTX) ----------
+    # ---------- Chapter 14: Multi-Scope Budget Guard (Unified with local-budget) ----------
     def allocate_scope_budget(self, scope_kind: str, scope_id: str, limit: int) -> dict[str, Any]:
         """Register an explicit budget cap for meeting/task/domain/plugin/bridge/vm/model/compute/concurrency."""
         key = f"{scope_kind}:{scope_id}"
@@ -196,7 +195,7 @@ class CongressusPassportMarketHub:
         ident = self.authority.register_agent_identity(agent_id=agent_id, vendor_id=vendor_id)
         priv, pub_b64 = keygen()
         self.agent_keys[agent_id] = (priv, pub_b64)
-        self.vtx.register_bot(
+        self.budget.register_bot(
             agent_id=agent_id,
             vendor_id=vendor_id,
             vendor_acct=vendor_acct,
@@ -309,39 +308,39 @@ class CongressusPassportMarketHub:
         hire_mode: str = "single_meeting",
         ttl_seconds: int = 1800,
     ) -> HiredMarketAgent:
-        """Hire a Bot via VTX Mercatus, issue 12-field Ed25519 V-Agent Passport with holder key-binding, and spawn isolated OS process."""
+        """Hire a Bot via local bot market, issue 12-field Ed25519 V-Agent Passport with holder key-binding, and spawn isolated OS process."""
         if funding_mode not in FUNDING_MODES:
             raise ValueError(f"Unsupported funding_mode '{funding_mode}'")
         self._assert_not_aurum(agent_id, domain_id, data_scope, meeting_id, " ".join(plugin_scopes.keys()))
         bot = self.catalog.get(agent_id)
         if not bot:
-            raise KeyError(f"Bot '{agent_id}' not registered in VTX Bot Market")
+            raise KeyError(f"Bot '{agent_id}' not registered in local-budget Bot Market")
 
-        # Map hybrid funding to VTX budgeted ledger with hybrid metadata
-        vtx_funding = "budgeted" if funding_mode == "hybrid" else funding_mode
-        vtx_meeting_tag = meeting_id[:24]
+        # Map hybrid funding to local-budget budgeted ledger with hybrid metadata
+        budget_funding = "budgeted" if funding_mode == "hybrid" else funding_mode
+        budget_meeting_tag = meeting_id[:24]
         idem_hire = f"h-{agent_id[:8]}-{secrets.token_hex(3)}"
-        hire_res = self.vtx.hire_bot(
+        hire_res = self.budget.hire_bot(
             hirer=hirer_acct,
             agent_id=agent_id,
-            meeting=vtx_meeting_tag,
+            meeting=budget_meeting_tag,
             hire_mode=hire_mode,
-            funding=vtx_funding,
+            funding=budget_funding,
             cap=cap_units,
             per_task_cap=per_task_cap,
             idem=idem_hire,
         )
         contract_id = int(hire_res.get("contract_id") or (hire_res.get("contract") or {})["id"])
         budget_id = int(hire_res.get("budget_id") or contract_id)
-        vtx_pp = self.vtx.issue_passport(
+        budget_pp = self.budget.issue_passport(
             contract_id=contract_id,
             hirer_label=hirer_id[:20],
             plugin_scope=max(1, len(plugin_scopes)),
             ttl_ms=ttl_seconds * 1000,
         )
-        self.vtx.activate(contract_id)
-        vtx_pp_id = int(vtx_pp.get("passport_id") or (vtx_pp.get("passport") or {})["id"])
-        budget_account = f"vtx:budget:{budget_id}:{funding_mode}"
+        self.budget.activate(contract_id)
+        budget_pp_id = int(budget_pp.get("passport_id") or (budget_pp.get("passport") or {})["id"])
+        budget_account = f"local:budget:{budget_id}:{funding_mode}"
 
         # Bind domain_id & data_scope inside Ed25519-signed VAgentPassport
         enriched_scopes = {k: list(v) for k, v in plugin_scopes.items()}
@@ -366,7 +365,7 @@ class CongressusPassportMarketHub:
         holder_proof_b64 = sign_bytes(holder_priv, proof_msg)
         envelope = CongressusPassportEnvelope(
             passport=ed_pp,
-            vtx_passport_id=vtx_pp_id,
+            budget_passport_id=budget_pp_id,
             domain_id=domain_id,
             data_scope=data_scope,
             holder_public_key_b64=holder_pub_b64,
@@ -386,15 +385,15 @@ class CongressusPassportMarketHub:
         )
         self.federation_bridge.register_treaty(treaty)
 
-        # Bind plugins inside VTX Rust ledger
+        # Bind plugins inside local-budget Rust ledger
         for pid, tool_list in plugin_scopes.items():
-            self.vtx.bind_plugin(
+            self.budget.bind_plugin(
                 plugin_id=pid[:24],
                 contract_id=contract_id,
                 tool_mask=max(1, len(tool_list)),
                 user=hirer_id[:20],
                 org=org_id[:20],
-                meeting=vtx_meeting_tag,
+                meeting=budget_meeting_tag,
                 long_term=False,
             )
 
@@ -435,7 +434,7 @@ class CongressusPassportMarketHub:
             vendor_id=bot["vendor_id"],
             role=bot["role"],
             funding_mode=funding_mode,
-            vtx_funding_mode=vtx_funding,
+            budget_funding_mode=budget_funding,
             contract_id=contract_id,
             envelope=envelope,
             context_namespace=ctx_ns,
@@ -453,7 +452,7 @@ class CongressusPassportMarketHub:
                 "funding_mode": funding_mode,
                 "contract_id": contract_id,
                 "passport_id": ed_pp.passport_id,
-                "vtx_passport_id": vtx_pp_id,
+                "budget_passport_id": budget_pp_id,
                 "worker_pid": sess.worker_pid,
                 "domain_id": domain_id,
             },
@@ -472,7 +471,7 @@ class CongressusPassportMarketHub:
         holder_signature_b64: str | None = None,
         challenge_nonce: str | None = None,
     ) -> dict[str, Any]:
-        """Verify Ed25519 passport + VTX ledger passport + holder private-key proof + replay guard."""
+        """Verify Ed25519 passport + local-budget ledger passport + holder private-key proof + replay guard."""
         sess = self.sessions.get(agent_id)
         if not sess:
             raise PassportError("session_not_found", f"No active session for bot '{agent_id}'")
@@ -502,10 +501,10 @@ class CongressusPassportMarketHub:
             expected_meeting_id=expected_meeting_id,
             required_permission=required_permission,
         )
-        # Verify VTX Rust ledger passport status
-        vtx_v = self.vtx.verify_passport(env.vtx_passport_id, expected_meeting_id[:24])
-        if not vtx_v.get("valid", True):
-            raise PassportError("vtx_passport_invalid", f"VTX passport invalid: {vtx_v}")
+        # Verify local-budget Rust ledger passport status
+        budget_v = self.budget.verify_passport(env.budget_passport_id, expected_meeting_id[:24])
+        if not budget_v.get("valid", True):
+            raise PassportError("budget_passport_invalid", f"local-budget passport invalid: {budget_v}")
         return {"ok": True, "passport_id": env.passport.passport_id, "agent_id": agent_id, "nonce": nonce}
 
     # ---------- Chapter 8: Decoupled Application Subject <-> Bot Bindings ----------
@@ -555,7 +554,7 @@ class CongressusPassportMarketHub:
                 return rec
         raise KeyError(f"No active binding for app={app_id}, agent={agent_id}")
 
-    # ---------- Chapter 15: Independent Subprocess Execution + Real VTX Metering ----------
+    # ---------- Chapter 15: Independent Subprocess Execution + Real local-budget Metering ----------
     def invoke_bot_worker(
         self,
         *,
@@ -569,7 +568,7 @@ class CongressusPassportMarketHub:
         task_scope_id: str | None = None,
         tool_calls: int = 0,
     ) -> dict[str, Any]:
-        """Verify passport, execute in Bot's independent OS subprocess, and meter real resources into VTX."""
+        """Verify passport, execute in Bot's independent OS subprocess, and meter real resources into local-budget."""
         self.verify_bot_passport(
             agent_id,
             expected_meeting_id=meeting_id,
@@ -624,10 +623,10 @@ class CongressusPassportMarketHub:
         real_cpu_ms = int(metrics.get("cpu_ms") or min(cpu_ms, 500))
         real_mem = int(metrics.get("mem_mb_s") or 16)
 
-        # Meter REAL usage directly into compiled Rust `vtx-mercatus` ledger!
+        # Meter REAL usage directly into compiled Rust `local-budget` ledger!
         idem = f"m-{agent_id[:8]}-{secrets.token_hex(4)}"
         try:
-            meter_res = self.vtx.meter(
+            meter_res = self.budget.meter(
                 contract_id=sess.contract_id,
                 vendor="local-ollama",
                 model="gpt-oss-20b",
@@ -640,10 +639,10 @@ class CongressusPassportMarketHub:
                 tool_calls=tool_calls,
                 idem=idem,
             )
-        except VtxMercatusError as exc:
-            self._audit("vtx.budget_blocked", {"agent_id": agent_id, "contract_id": sess.contract_id, "error": str(exc)})
+        except LocalBudgetError as exc:
+            self._audit("localbudget.budget_blocked", {"agent_id": agent_id, "contract_id": sess.contract_id, "error": str(exc)})
             if any(k in str(exc).lower() for k in ("budget", "exhaust", "cap", "insufficient")):
-                raise BudgetExhaustedError(f"VTX budget limit reached for '{agent_id}': {exc}") from exc
+                raise BudgetExhaustedError(f"local-budget budget limit reached for '{agent_id}': {exc}") from exc
             raise
 
         charged = int(meter_res.get("charged_units") or (meter_res.get("event") or {}).get("charged_units") or 1)
@@ -668,7 +667,7 @@ class CongressusPassportMarketHub:
             "charged_units": charged,
             "content": resp.get("content") or json.dumps(resp.get("result") or resp, ensure_ascii=False),
             "receipt_sha256": hashlib.sha256(json.dumps(resp, sort_keys=True, default=str).encode("utf-8")).hexdigest(),
-            "vtx_meter": meter_res,
+            "budget_meter": meter_res,
             "simulated": False,
         }
         self._audit("worker.executed", {"agent_id": agent_id, "worker_pid": out["worker_pid"], "charged_units": charged})
@@ -679,7 +678,7 @@ class CongressusPassportMarketHub:
         """Revoke temporary meeting passport WITHOUT deleting the Bot's long-lived identity."""
         sess = self.sessions[agent_id]
         self.authority.revoke_passport(sess.envelope.passport.passport_id, reason=reason)
-        vtx_rev = self.vtx.revoke_passport(sess.envelope.vtx_passport_id)
+        budget_rev = self.budget.revoke_passport(sess.envelope.budget_passport_id)
         long_lived = self.authority.get_agent_identity(agent_id)
         self._audit(
             "passport.revoked",
@@ -692,19 +691,19 @@ class CongressusPassportMarketHub:
         return {
             "agent_id": agent_id,
             "passport_id": sess.envelope.passport.passport_id,
-            "vtx_revoked": vtx_rev,
+            "budget_revoked": budget_rev,
             "long_lived_identity_preserved": bool(long_lived and long_lived.active),
         }
 
     def settle_and_terminate_bot(self, agent_id: str) -> dict[str, Any]:
-        """Settle VTX contract (refund unused reserved budget) and terminate temporary employment."""
+        """Settle local-budget contract (refund unused reserved budget) and terminate temporary employment."""
         sess = self.sessions[agent_id]
         if not sess.terminated:
             try:
                 self.revoke_bot_meeting_passport(agent_id, reason="employment_terminated")
             except Exception:
                 pass
-            settle_res = self.vtx.settle(contract_id=sess.contract_id, idem=f"settle-{sess.contract_id}-{secrets.token_hex(4)}")
+            settle_res = self.budget.settle(contract_id=sess.contract_id, idem=f"settle-{sess.contract_id}-{secrets.token_hex(4)}")
             sess.terminated = True
             self._stop_worker(sess)
             self._audit("employment.settled", {"agent_id": agent_id, "contract_id": sess.contract_id, "settle": settle_res})

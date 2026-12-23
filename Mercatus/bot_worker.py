@@ -1,4 +1,4 @@
-"""REAL Independent Subprocess Bot Runtime (VTX Mercatus Chapters 3, 7, 10, 16).
+"""REAL Independent Subprocess Bot Runtime (local bot market Chapters 3, 7, 10, 16).
 
 Each hired Market Bot runs as its OWN isolated OS process (`subprocess.Popen`) with:
 - Its own distinct OS PID (`os.getpid()`).

@@ -97,7 +97,7 @@ class NexusPluginHub:
         self._bridge_policy_checker = checker
 
     def set_plugin_budget(self, plugin_id: str, max_calls: int, *, budget_id: str = "") -> dict:
-        """Bind a per-plugin execution budget cap (integrates with VTX budgeting)."""
+        """Bind a per-plugin execution budget cap (integrates with local-budget budgeting)."""
         with self.lock:
             self._plugin_budgets[plugin_id] = {"limit": int(max_calls), "used": 0, "budget_id": budget_id}
             return dict(self._plugin_budgets[plugin_id])

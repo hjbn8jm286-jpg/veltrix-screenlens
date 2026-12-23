@@ -17,7 +17,7 @@ V-Lens has been upgraded from a standalone meeting/plugin tool into the **VOS SO
 | **Romantica Anti-Pseudo Replacement** | `Veltrix-Romantica-confluence/apps/{mind,forge,nexus}/service.py` + `tests/test_anti_pseudo_congressus.py` | Ch. 3 |
 | **Unified NexusPluginHub** | `ScreenLens/Nexus/registry.py` (7 plugin kinds, 7-state lifecycle `REGISTERED → APPROVAL_PENDING → INSTALLED → AUTHORIZED → ACTIVE → SUSPENDED → UNINSTALLED`, rollback, Bridge SBA check, plugin budget, AURUM privacy block) | Ch. 4 |
 | **3 Independent Participant Channels** | `ScreenLens/Congressus/passport_hub.py` (`Human`, `Market Agent`, reused `Plugin Entity`) | Ch. 5 |
-| **VTX Bot Market Deep Fusion** | `ScreenLens/Congressus/passport_hub.py` wrapping compiled Rust `vtx-mercatus` (`self_funded`, `user_funded`, `budgeted`, `hybrid`, `live_market=0`, no duplicate ledger) | Ch. 6, 14 |
+| **local-budget Bot Market Deep Fusion** | `ScreenLens/Congressus/passport_hub.py` wrapping compiled Rust `local-budget` (`self_funded`, `user_funded`, `budgeted`, `hybrid`, `live_market=0`, no duplicate ledger) | Ch. 6, 14 |
 | **V-Agent Passport (12-Field Ed25519)** | `ScreenLens/Congressus/passport_hub.py` reusing `veltrix_identity.VAgentPassportAuthority` (long-lived base ID ≠ ephemeral meeting passport, holder key PoP, nonce replay guard, meeting-end revocation) | Ch. 7, 15 |
 | **Decoupled App/Plugin Dedicated Bots** | `ScreenLens/Congressus/passport_hub.py` (`AppBotBindingManager`: 1 app → N bots, 1 bot → N apps, isolated context namespaces, forbids wildcard `*`) | Ch. 8 |
 | **V-Federation RSFA Meeting & Recursive Task Sub-Domains** | `ScreenLens/Congressus/federation_domains.py` reusing `veltrix_genesis.GenesisEngine` (Public → Private Research Sub-Domain with parent-read deny → Temporary Meeting Domain → Recursive Task Sub-Domains gated by `domain.create`, budget ≤ parent, `MAX_TASK_RECURSION_DEPTH=3`, RSFA cascade archive) | Ch. 9, 10 |
@@ -42,7 +42,7 @@ Committed on `/Users/dangzihao/Veltrix-Congressus/Veltrix-Romantica-confluence` 
 
 ## 3. Chapter 21 — LIVE 18-Step Joint Acceptance & Resource Settlement Report
 
-Executed LIVE against **Ubuntu Desktop 26.04.1 LTS ARM64 VM (`192.168.64.3`)** via `127.0.0.1:17941` Bridge SBA (with SSH host-key pinning), REAL local **Ollama `gpt-oss-20b:latest`**, REAL compiled Rust **`vtx-mercatus`**, REAL Ed25519 passports, REAL RSFA `GenesisEngine`, and REAL Forge + Git commit:
+Executed LIVE against **Ubuntu Desktop 26.04.1 LTS ARM64 VM (`192.168.64.3`)** via `127.0.0.1:17941` Bridge SBA (with SSH host-key pinning), REAL local **Ollama `gpt-oss-20b:latest`**, REAL compiled Rust **`local-budget`**, REAL Ed25519 passports, REAL RSFA `GenesisEngine`, and REAL Forge + Git commit:
 
 - **Artifact**: `.congressus-runs/congressus-006-live-acceptance/congressus-acceptance-report.json`
 - **SHA-256**: `15129854d48d679db971c633806bb4d5a2f55588ef9c8c09275a99af889b623b`
@@ -60,12 +60,12 @@ Executed LIVE against **Ubuntu Desktop 26.04.1 LTS ARM64 VM (`192.168.64.3`)** v
 9. Cross-VM execution & verification on live Ubuntu ARM64 VM via Bridge SBA (`127.0.0.1:17941`, pinned SSH host-key)
 10. Independent internal audit (`bot_auditor` isolated identity & OS PID ≠ developer PID; honestly labeled internal agent audit, NOT third-party external audit)
 11. Meeting writeback with verifiable evidence hashes
-12. Real VTX resource metering (`vtx-mercatus`)
+12. Real local-budget resource metering (`local-budget`)
 13. Budget exhaustion interception (hard stop at budget cap; no unauthorized auto top-up)
 14. Unauthorized access refusal (copied passport rejected by holder-key PoP, replay nonce rejected, parent denied private sub-domain read)
 15. Real Bridge SBA `close` (active tasks canceled, credentials revoked, auto-reconnect denied)
 16. Meeting passport revocation (ephemeral meeting credentials revoked while preserving long-lived `AgentBaseIdentity`)
-17. Remaining VTX budget settlement & refund (`live_market=0`, conservation verified)
+17. Remaining local-budget budget settlement & refund (`live_market=0`, conservation verified)
 18. Temporary meeting domain & task sub-domain RSFA cascade archival
 
 ### AURUM IV Hard Isolation Verification (`6/6 PASS`)
@@ -85,7 +85,7 @@ Compiled `u_vlens_gui.rs` (`aarch64-unknown-none`, 0 errors / 0 warnings, 44 KiB
 - **Demo Video (18s H.264 MP4)**: `docs/congressus/media/congressus-006-vos-native-demo.mp4` (`427 KiB`, SHA-256 `a68bdf3725f291579d129a013e32b6abdeab31f60c56194eb71acd6bd9c67949`)
 - **Serial Log Evidence**: `docs/congressus/media/vos-native-serial-evidence.log`
   - Live `media status`: `sound_hw=1 rate=48000 ch=2 wm=1 aurum_private=0 denies=0 camera_hw=0`
-  - Live `vtx status`: `version=0.0.1 env=VTX-TEST-ISOLATED live_market=0`
+  - Live `localbudget status`: `version=0.0.1 env=local-budget-TEST-ISOLATED live_market=0`
   - Clicking `Run EL0 Congress Loop` inside `V-Lens CONGRESSUS 0.0.6` native window spawned **two independent EL0 worker processes**:
     - `[user:worker_a] start pid=22 tid=22 va=0x0000000000410000` → `PASS` (`exit=42`)
     - `[user:worker_b] start pid=23 tid=23 va=0x0000000000410000` → `PASS` (`exit=77`)
@@ -98,9 +98,9 @@ Compiled `u_vlens_gui.rs` (`aarch64-unknown-none`, 0 errors / 0 warnings, 44 KiB
 
 | Component | Current Execution Layer | Honest Status |
 |---|---|---|
-| Rust microkernel, EL0 IPC, Capability, `v_desktop`, V-SHM, `svc_vlens_entity`, `svc_vtx`, `svc_media` | `native_live` (QEMU ARM64 HVF) | Running live on ARM64 Rust microkernel; not yet bare-metal physical silicon (`baremetal_native` = pending hardware bring-up) |
-| `u_vlens_gui` (V-Lens CONGRESSUS 0.0.6 Native Workbench: 4 tabs, EL0 bot worker spawn, VTX/Audit/Bridge gate UI, VirtIO-Sound + RGB565 Screen Capture) | `native_gui_partial` | Live in QEMU ARM64 GOP with zero web-shell; remote LLM inference & 6-VM SSH orchestration remain bridged via host/Bridge SBA |
-| `Congressus` Federation RSFA, Ed25519 Passport, VTX Bot Market, NexusPluginHub, Forge, Bridge SBA | `host_bridge` | Python/Rust control plane using real `vtx-mercatus` Rust binary, real Ed25519, real RSFA `GenesisEngine`, and local Ollama |
+| Rust microkernel, EL0 IPC, Capability, `v_desktop`, V-SHM, `svc_vlens_entity`, `svc_localbudget`, `svc_media` | `native_live` (QEMU ARM64 HVF) | Running live on ARM64 Rust microkernel; not yet bare-metal physical silicon (`baremetal_native` = pending hardware bring-up) |
+| `u_vlens_gui` (V-Lens CONGRESSUS 0.0.6 Native Workbench: 4 tabs, EL0 bot worker spawn, local-budget/Audit/Bridge gate UI, VirtIO-Sound + RGB565 Screen Capture) | `native_gui_partial` | Live in QEMU ARM64 GOP with zero web-shell; remote LLM inference & 6-VM SSH orchestration remain bridged via host/Bridge SBA |
+| `Congressus` Federation RSFA, Ed25519 Passport, local-budget Bot Market, NexusPluginHub, Forge, Bridge SBA | `host_bridge` | Python/Rust control plane using real `local-budget` Rust binary, real Ed25519, real RSFA `GenesisEngine`, and local Ollama |
 | Cross-VM Compile/Test/Audit Execution (Ubuntu/Fedora/etc.) | `vm_execution` | Executed via Bridge SBA (`127.0.0.1:17941`) on live Linux VMs with pinned SSH host keys |
 | External Market Bots / Remote Adapters | `external_execution` | Strictly gated behind Bridge SBA Autonomous Gate & V-Agent Passport |
 | `baremetal_native` (Physical Apple Silicon / ARM64 SBC) | `baremetal_native` | Not claimed; requires physical board drivers & webcam hardware (`camera_hw=0` on QEMU virt) |
@@ -125,7 +125,7 @@ Compiled `u_vlens_gui.rs` (`aarch64-unknown-none`, 0 errors / 0 warnings, 44 KiB
 
 1. **Aikido Cloud SAST Timeout**: Re-run `aikido_scan_paths` once outbound network connectivity to Aikido cloud is restored.
 2. **Physical Camera & Bare-Metal Bring-Up**: QEMU `virt` has `camera_hw=0` (honestly displayed in `u_vlens_gui` Native Media tab); physical camera capture awaits bare-metal/USB driver bring-up.
-3. **Full Native Control-Plane Migration**: `u_vlens_gui` currently drives real EL0 workers (`u_worker_a`/`u_worker_b`), `svc_vlens_entity`, `svc_vtx`, and `svc_media` natively, while multi-VM SSH orchestration and Ollama inference run via `host_bridge` / `vm_execution`.
+3. **Full Native Control-Plane Migration**: `u_vlens_gui` currently drives real EL0 workers (`u_worker_a`/`u_worker_b`), `svc_vlens_entity`, `svc_localbudget`, and `svc_media` natively, while multi-VM SSH orchestration and Ollama inference run via `host_bridge` / `vm_execution`.
 4. **SOVEREIGNTY Image Merge Handoff**:
    - Cherry-pick/merge `congressus-0.0.6` from `/Users/dangzihao/Veltrix-Congressus/Veltrix-Native` (`userspace/apps/src/u_vlens_gui.rs`) into the unified VOS SOVEREIGNTY `bootfs.img` pipeline after VOS lead ABI review.
    - Merge `congressus-0.0.6` from `ScreenLens` and `Veltrix-Romantica-confluence` into the main release train while keeping `live_market=0` until formal financial/security clearance.

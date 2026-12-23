@@ -1,0 +1,9 @@
+{
+  "source_repo": "https://github.com/hjbn8jm286-jpg/veltrix-universal-congress",
+  "branch": "prometheus-congress-0.4.0",
+  "commit": "c85522c7bf33288d60f0e9880732712ca7fe9d59",
+  "copied_paths": [
+    "UniversalCongress/"
+  ],
+  "note": "Vendored read-only copy of the Python engine. The upstream repo was not modified."
+}

@@ -12,6 +12,7 @@ V-Lens 为暂定品牌。产品方向转为 AI 原生会议、应用协作与自
 | [分阶段路线](04-roadmap.md) | 先后依赖、阶段出口、交付顺序 |
 | [真实验收标准](05-acceptance.md) | 三个真实 Agent + 一个真实应用的证据与失败条件 |
 | [回滚方案](06-rollback.md) | Git 恢复点、完整 bundle、旧版保护、演练 |
+| [原生 macOS 工作台](07-native-macos.md) | V-Lens.app、UNIVERSAL CONGRESS 实接与诚实边界 |
 | [本轮证据](evidence/) | 源码 SHA-256 清单、原会议回归、虚拟机编排状态 |
 
 源码恢复点：`fced4e46d22efe6f7807493e6e0a23dcb964597e`，标签 `classroomlens-pre-vlens-20261204`。转型分支：`codex/vlens-transition`。

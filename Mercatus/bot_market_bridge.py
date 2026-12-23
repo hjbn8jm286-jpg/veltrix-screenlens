@@ -1,10 +1,10 @@
 """V-Lens Bot Market Bridge — Deep Fusion of V-Lens (`DialogueEngine` + `Entity`) with
-VTX Mercatus (Rust double-entry ledger), V-ID Ed25519 Passports, V-Federation Treaties,
+local bot market (Rust double-entry ledger), V-ID Ed25519 Passports, V-Federation Treaties,
 Plugin-Dedicated Bot Bindings, and Real Independent Subprocess Bot Workers.
 
 Preserves ALL 3 V-Lens participant channels simultaneously:
 1. Human Participant (`kind="human"`)
-2. Market Agent (`kind="agent"`, hired from VTX Bot Market, Passport-gated)
+2. Market Agent (`kind="agent"`, hired from local-budget Bot Market, Passport-gated)
 3. Plugin Entity (`kind="application"`, original Entity dynamic participant channel)
 """
 
@@ -40,7 +40,7 @@ from veltrix_treaty.mercatus_federation import (  # noqa: E402
 )
 
 from .plugin_binding import MercatusPluginBinder, PluginBinding  # noqa: E402
-from .vtx_client import VtxMercatusClient, VtxMercatusError  # noqa: E402
+from .local_budget import LocalBudgetClient, LocalBudgetError  # noqa: E402
 
 
 @dataclass
@@ -52,7 +52,7 @@ class HiredBotSession:
     hire_mode: str
     contract_id: int
     budget_id: int
-    vtx_passport_id: int
+    budget_passport_id: int
     vid_passport: VAgentPassport
     dialogue_participant_id: str
     dialogue_token: str
@@ -78,8 +78,8 @@ class VLensMercatusOrchestrator:
             self.run_dir / "entities.sqlite3", audit_path=self.run_dir / "entity_audit.jsonl"
         )
         self.entity_plugins = EntityPluginRuntime(self.entity_registry)
-        self.vtx = VtxMercatusClient(self.run_dir / "vtx_state")
-        self.vtx.init()
+        self.budget = LocalBudgetClient(self.run_dir / "localbudget_state")
+        self.budget.init()
         self.vid = VAgentPassportAuthority(node_id)
         self.binder = MercatusPluginBinder()
         self.catalog: dict[str, dict[str, Any]] = {}
@@ -103,8 +103,8 @@ class VLensMercatusOrchestrator:
         capabilities: list[str],
         independent: bool = True,
     ) -> dict[str, Any]:
-        # Real Rust VTX Bot Registry (hard-rejects prompt_only / non-independent bots!)
-        res = self.vtx.register_bot(
+        # Real Rust local-budget Bot Registry (hard-rejects prompt_only / non-independent bots!)
+        res = self.budget.register_bot(
             agent_id=agent_id,
             vendor_id=vendor_id,
             vendor_acct=vendor_acct,
@@ -132,7 +132,7 @@ class VLensMercatusOrchestrator:
             "capabilities": capabilities,
         }
         self.catalog[agent_id] = entry
-        return {"vtx": res, "catalog": entry}
+        return {"localbudget": res, "catalog": entry}
 
     def search_bot_market(self, *, capability: str | None = None, plugin: str | None = None) -> list[dict[str, Any]]:
         out = []
@@ -200,24 +200,24 @@ class VLensMercatusOrchestrator:
         assert self.room is not None
         meta = self.catalog[agent_id]
         meeting_id = self.room["room_id"]
-        vtx_meeting_tag = meeting_id[:24]
+        budget_meeting_tag = meeting_id[:24]
 
-        # 1. Hire in REAL Rust VTX Ledger (freezes authorized budget cap)
-        hire = self.vtx.hire_bot(
+        # 1. Hire in REAL Rust local-budget Ledger (freezes authorized budget cap)
+        hire = self.budget.hire_bot(
             hirer=hirer_acct,
             agent_id=agent_id,
-            meeting=vtx_meeting_tag,
+            meeting=budget_meeting_tag,
             hire_mode=hire_mode,
             funding=funding_mode,
             cap=budget_cap,
             per_task_cap=per_task_cap,
-            idem=f"h-{agent_id[:10]}-{vtx_meeting_tag[:10]}",
+            idem=f"h-{agent_id[:10]}-{budget_meeting_tag[:10]}",
         )
         cid = int(hire["contract_id"])
         bid = int(hire["budget_id"])
 
-        # 2. Issue VTX native passport + V-ID Ed25519 V-Agent Passport
-        vtx_p = self.vtx.issue_passport(
+        # 2. Issue local-budget native passport + V-ID Ed25519 V-Agent Passport
+        budget_p = self.budget.issue_passport(
             contract_id=cid,
             hirer_label=hirer_label,
             plugin_scope=plugin_scope_mask,
@@ -228,7 +228,7 @@ class VLensMercatusOrchestrator:
             hirer_id=hirer_label,
             meeting_id=meeting_id,
             contract_id=cid,
-            budget_account=f"vtx:budget:{bid}",
+            budget_account=f"local:budget:{bid}",
             funding_mode=funding_mode,
             capabilities=meta["capabilities"],
             permissions=[
@@ -242,16 +242,16 @@ class VLensMercatusOrchestrator:
             plugin_scopes={plugin_id: allowed_tools},
             ttl_seconds=3600,
         )
-        self.vtx.activate(cid)
+        self.budget.activate(cid)
 
         # 3. Bind App/Plugin to Bot with least-privilege & isolated context (Chapter 8)
-        self.vtx.bind_plugin(
+        self.budget.bind_plugin(
             plugin_id=plugin_id,
             contract_id=cid,
             tool_mask=plugin_scope_mask,
             user=hirer_label,
             org=org_id,
-            meeting=vtx_meeting_tag,
+            meeting=budget_meeting_tag,
             long_term=long_term_binding,
         )
         pbinding = self.binder.bind_bot(
@@ -319,7 +319,7 @@ class VLensMercatusOrchestrator:
             hire_mode=hire_mode,
             contract_id=cid,
             budget_id=bid,
-            vtx_passport_id=int(vtx_p["passport_id"]),
+            budget_passport_id=int(budget_p["passport_id"]),
             vid_passport=vid_p,
             dialogue_participant_id=reg["id"],
             dialogue_token=reg["token"],
@@ -341,13 +341,13 @@ class VLensMercatusOrchestrator:
 
     def _enforce_passport(self, sess: HiredBotSession, required_perm: str) -> None:
         assert self.room is not None
-        # Verify BOTH V-ID Ed25519 passport AND Rust VTX native passport revocation status!
+        # Verify BOTH V-ID Ed25519 passport AND Rust local-budget native passport revocation status!
         self.vid.verify_passport(
             sess.vid_passport,
             expected_meeting_id=self.room["room_id"],
             required_permission=required_perm,
         )
-        self.vtx.verify_passport(sess.vtx_passport_id, self.room["room_id"][:24])
+        self.budget.verify_passport(sess.budget_passport_id, self.room["room_id"][:24])
 
     def bot_speak_with_real_inference(
         self,
@@ -361,7 +361,7 @@ class VLensMercatusOrchestrator:
         sess = self.sessions[agent_id]
         self._enforce_passport(sess, "meeting_speak")
         if sess.halted:
-            raise VtxMercatusError("agent_budget_exhausted_inference_stopped")
+            raise LocalBudgetError("agent_budget_exhausted_inference_stopped")
 
         # Execute REAL local Ollama inference inside the Bot's own OS subprocess
         resp = self._send_worker(sess, {"op": "infer", "prompt": prompt, "use_ollama": True})
@@ -369,9 +369,9 @@ class VLensMercatusOrchestrator:
             raise RuntimeError(f"worker infer failed: {resp}")
         m = resp["metrics"]
 
-        # Meter REAL token/CPU/memory consumption in Rust VTX Ledger
+        # Meter REAL token/CPU/memory consumption in Rust local-budget Ledger
         try:
-            debit = self.vtx.meter(
+            debit = self.budget.meter(
                 contract_id=sess.contract_id,
                 vendor=rate_vendor,
                 model=rate_model,
@@ -384,11 +384,11 @@ class VLensMercatusOrchestrator:
                 tool_calls=0,
                 idem=idem,
             )
-        except VtxMercatusError as exc:
+        except LocalBudgetError as exc:
             if "budget_exhausted" in exc.error:
                 sess.halted = True
                 cp = self._send_worker(sess, {"op": "halt_budget_exhausted"})
-                raise VtxMercatusError(exc.error, {"checkpoint": cp}) from exc
+                raise LocalBudgetError(exc.error, {"checkpoint": cp}) from exc
             raise
 
         # Post real utterance into V-Lens DialogueEngine floor
@@ -402,8 +402,8 @@ class VLensMercatusOrchestrator:
             {"agent_id": agent_id, "pid": sess.pid, "text": resp["reply"]},
             request_id=f"utt-{idem}",
         )
-        sess.metrics_log.append({"type": "infer", "metrics": m, "vtx_debit": debit})
-        return {"agent_id": agent_id, "pid": sess.pid, "reply": resp["reply"], "metrics": m, "vtx_debit": debit}
+        sess.metrics_log.append({"type": "infer", "metrics": m, "budget_debit": debit})
+        return {"agent_id": agent_id, "pid": sess.pid, "reply": resp["reply"], "metrics": m, "budget_debit": debit}
 
     def bot_invoke_plugin_tool(self, agent_id: str, plugin_id: str, tool_name: str, args: dict[str, Any], *, idem: str) -> dict[str, Any]:
         sess = self.sessions[agent_id]
@@ -416,7 +416,7 @@ class VLensMercatusOrchestrator:
             tool_name=tool_name,
             args=args,
         )
-        debit = self.vtx.meter(
+        debit = self.budget.meter(
             contract_id=sess.contract_id,
             vendor="local-vos",
             model="vos-deterministic",
@@ -426,7 +426,7 @@ class VLensMercatusOrchestrator:
             tool_calls=1,
             idem=idem,
         )
-        return {"tool_output": out, "vtx_debit": debit}
+        return {"tool_output": out, "budget_debit": debit}
 
     def authorize_and_execute_task(
         self,
@@ -443,7 +443,7 @@ class VLensMercatusOrchestrator:
         sess = self.sessions[agent_id]
         self._enforce_passport(sess, "task_execute")
         if sess.halted:
-            raise VtxMercatusError("agent_budget_exhausted_inference_stopped")
+            raise LocalBudgetError("agent_budget_exhausted_inference_stopped")
 
         # User-authorized task creation in V-Lens DialogueEngine
         task = self.dialogue.delegate_task(
@@ -461,7 +461,7 @@ class VLensMercatusOrchestrator:
             raise RuntimeError(f"task worker failed: {wres}")
 
         try:
-            debit = self.vtx.meter(
+            debit = self.budget.meter(
                 contract_id=sess.contract_id,
                 vendor=rate_vendor,
                 model=rate_model,
@@ -471,11 +471,11 @@ class VLensMercatusOrchestrator:
                 tool_calls=1,
                 idem=idem,
             )
-        except VtxMercatusError as exc:
+        except LocalBudgetError as exc:
             if "budget_exhausted" in exc.error:
                 sess.halted = True
                 cp = self._send_worker(sess, {"op": "halt_budget_exhausted"})
-                raise VtxMercatusError(exc.error, {"checkpoint": cp}) from exc
+                raise LocalBudgetError(exc.error, {"checkpoint": cp}) from exc
             raise
 
         art = wres["artifact"]
@@ -499,20 +499,20 @@ class VLensMercatusOrchestrator:
             },
             note="Independently verified SHA-256 artifact on disk",
         )
-        rec = self.vtx.record_task(agent_id=agent_id, success=True, receipt=art["artifact_sha256"])
-        return {"task_id": tid, "pid": sess.pid, "artifact": art, "vtx_debit": debit, "receipt": rec}
+        rec = self.budget.record_task(agent_id=agent_id, success=True, receipt=art["artifact_sha256"])
+        return {"task_id": tid, "pid": sess.pid, "artifact": art, "budget_debit": debit, "receipt": rec}
 
     def revoke_bot_passport(self, agent_id: str) -> dict[str, Any]:
         assert self.room is not None
         sess = self.sessions[agent_id]
         self.vid.revoke_passport(sess.vid_passport.passport_id, reason="host_revoked_in_meeting")
-        self.vtx.revoke_passport(sess.vtx_passport_id)
+        self.budget.revoke_passport(sess.budget_passport_id)
         self.dialogue.remove_participant(self.room["admin_token"], sess.dialogue_participant_id)
         sess.revoked = True
         return {
             "agent_id": agent_id,
             "vid_passport_revoked": sess.vid_passport.passport_id,
-            "vtx_passport_revoked": sess.vtx_passport_id,
+            "budget_passport_revoked": sess.budget_passport_id,
             "base_identity_intact": self.vid.get_agent_identity(agent_id) is not None,
         }
 
@@ -521,7 +521,7 @@ class VLensMercatusOrchestrator:
         meeting_id = self.room["room_id"]
         settlements: dict[str, Any] = {}
         for aid, sess in self.sessions.items():
-            settlements[aid] = self.vtx.settle(contract_id=sess.contract_id, idem=f"s-{aid[:10]}-{meeting_id[:10]}")
+            settlements[aid] = self.budget.settle(contract_id=sess.contract_id, idem=f"s-{aid[:10]}-{meeting_id[:10]}")
             try:
                 self._send_worker(sess, {"op": "shutdown"})
                 sess.proc.wait(timeout=5)
@@ -529,13 +529,13 @@ class VLensMercatusOrchestrator:
                 sess.proc.kill()
         revoked_passports = self.vid.revoke_meeting_passports(meeting_id)
         closed_bindings = self.binder.close_temporary_bindings(meeting_id)
-        vtx_status = self.vtx.status()
+        localbudget_status = self.budget.status()
         return {
             "meeting_id": meeting_id,
             "settlements": settlements,
             "revoked_passports": revoked_passports,
             "closed_temp_bindings": closed_bindings,
-            "vtx_final_status": vtx_status,
+            "budget_final_status": localbudget_status,
         }
 
     def close(self) -> None:

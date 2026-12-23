@@ -6,7 +6,7 @@ Executes the complete real multi-system federation loop:
   -> 12-Field Ed25519 V-Agent Passports -> Real Cross-App Meeting -> Resolution -> Task Sub-Domain
   -> Forge Missing Plugin -> Nexus 7-State Plugin Approval -> Real Code Dev & Git Commit
   -> Veltrix Bridge SBA -> Live Linux VM Test -> Independent Internal Audit -> Meeting Writeback
-  -> Real VTX Metering -> Budget Exhaustion Intercept -> Unauthorized Access Denial
+  -> Real local-budget Metering -> Budget Exhaustion Intercept -> Unauthorized Access Denial
   -> REAL Bridge Close -> Passport Revocation -> Unused Budget Refund -> Temporary Domain Archival
   -> Separate AURUM IV Hard Isolation Adversarial Verification.
 """
@@ -96,14 +96,14 @@ def build_native_migration_matrix() -> list[dict[str, Any]]:
             "current_layer": "host_bridge",
             "native_counterpart": "svc_vlens_entity + u_vlens_gui (EL0 IPC control-plane preview)",
             "target_layer": "native_live",
-            "honest_status": "Full Python RSFA+VTX+Bridge engine runs on host_bridge; EL0 Congressus GUI/IPC subset runs on native_gui_partial in QEMU ARM64.",
+            "honest_status": "Full Python RSFA+local-budget+Bridge engine runs on host_bridge; EL0 Congressus GUI/IPC subset runs on native_gui_partial in QEMU ARM64.",
         },
         {
-            "component": "VTX MERCATUS Double-Entry Resource Ledger",
+            "component": "local bot market Double-Entry Resource Ledger",
             "current_layer": "native_component",
-            "native_counterpart": "crates/vtx + userspace/apps/src/svc_vtx.rs + target/release/vtx-mercatus",
+            "native_counterpart": "crates/localbudget + userspace/apps/src/svc_localbudget.rs + target/release/local-budget",
             "target_layer": "native_live",
-            "honest_status": "Rust integer double-entry ledger compiled and executed live (live_market=0); EL0 svc_vtx runs in VOS QEMU image.",
+            "honest_status": "Rust integer double-entry ledger compiled and executed live (live_market=0); EL0 svc_localbudget runs in VOS QEMU image.",
         },
         {
             "component": "V-Lens Native GUI Workbench (u_vlens_gui)",
@@ -179,7 +179,7 @@ def verify_aurum_hard_isolation(
     try:
         market.bind_bot_to_app(
             app_id="aurum-iv", agent_id=next(iter(market.catalog.keys())),
-            binding_mode="vtx_hired", allowed_permissions=["chat.read"],
+            binding_mode="budget_hired", allowed_permissions=["chat.read"],
             org_id="org_a", hirer_id="user_a", meeting_id="mtg-1",
         )
         checks["app_bot_binding_blocks_aurum"] = False
@@ -368,7 +368,7 @@ def run_congressus_joint_acceptance(
             plugin_scopes={"congressus-checksum-plugin": ["checksum.verify"]},
             hire_mode="single_task",
         )
-        # Tight budget cap on auditor so Step 13 can deterministically verify real VTX budget-exhaustion interception!
+        # Tight budget cap on auditor so Step 13 can deterministically verify real local-budget budget-exhaustion interception!
         s_audit = market.hire_and_invite_market_bot(
             hirer_acct=2, hirer_id="human:chair-alice", org_id="org-veltrix",
             domain_id=mtg_domain["domain_id"], meeting_id=meeting_id,
@@ -384,11 +384,11 @@ def run_congressus_joint_acceptance(
 
         # Decoupled App <-> Bot bindings (Chapter 8): 1 app binds 2 bots; 1 bot serves 2 apps with isolated namespaces
         b1 = market.bind_bot_to_app(
-            app_id="v-mail", agent_id="bot_architect_sf", binding_mode="vtx_hired",
+            app_id="v-mail", agent_id="bot_architect_sf", binding_mode="budget_hired",
             allowed_permissions=["spec.read"], org_id="org-veltrix", hirer_id="human:chair-alice", meeting_id=meeting_id,
         )
         b2 = market.bind_bot_to_app(
-            app_id="v-mail", agent_id="bot_builder_uf", binding_mode="vtx_hired",
+            app_id="v-mail", agent_id="bot_builder_uf", binding_mode="budget_hired",
             allowed_permissions=["plugin.invoke"], org_id="org-veltrix", hirer_id="human:chair-alice", meeting_id=meeting_id,
         )
         b3 = market.bind_bot_to_app(
@@ -588,7 +588,7 @@ def run_congressus_joint_acceptance(
             outer_endpoint_id="ep-ubuntu-vm",
             allowed_capabilities=["vm.test"],
             data_scope=f"task:{task_sub['domain_id']}:minimal-files",
-            budget_id=f"vtx:domain:{task_sub['domain_id']}",
+            budget_id=f"local:domain:{task_sub['domain_id']}",
             mode="restricted_exec",
             ttl_seconds=900,
         )
@@ -657,16 +657,16 @@ def run_congressus_joint_acceptance(
         )
         steps["11_meeting_writeback"] = {"ok": True, "record_id": wb["record_id"], "sha256": wb["sha256"]}
 
-        # Step 12: Real Resource Metering Summary from Rust vtx-mercatus
-        vtx_mid_status = market.vtx.status()
-        c_raw = vtx_mid_status.get("contracts", 0)
-        m_raw = vtx_mid_status.get("meter_events", 0)
+        # Step 12: Real Resource Metering Summary from Rust local-budget
+        budget_mid_status = market.budget.status()
+        c_raw = budget_mid_status.get("contracts", 0)
+        m_raw = budget_mid_status.get("meter_events", 0)
         steps["12_real_resource_metering"] = {
             "ok": True,
-            "live_market_enabled": bool(vtx_mid_status.get("live_market_enabled", False)),
-            "conservation_ok": bool(vtx_mid_status.get("conservation_ok", False)),
+            "live_market_enabled": bool(budget_mid_status.get("live_market_enabled", False)),
+            "conservation_ok": bool(budget_mid_status.get("conservation_ok", False)),
             "metered_units_by_bot": {aid: s.metered_units for aid, s in market.sessions.items()},
-            "vtx_status_summary": {
+            "budget_status_summary": {
                 "contracts": len(c_raw) if isinstance(c_raw, list) else int(c_raw),
                 "meter_events": len(m_raw) if isinstance(m_raw, list) else int(m_raw),
             },
@@ -770,12 +770,12 @@ def run_congressus_joint_acceptance(
             "long_lived_identity_preserved": rev_arch["long_lived_identity_preserved"],
         }
 
-        # Step 17: Settle Contracts & Refund Remaining Unused Budget in Rust VTX
+        # Step 17: Settle Contracts & Refund Remaining Unused Budget in Rust local-budget
         settlements = {aid: market.settle_and_terminate_bot(aid) for aid in list(market.sessions.keys())}
-        vtx_final = market.vtx.status()
+        budget_final = market.budget.status()
         steps["17_budget_refund_settlement"] = {
-            "ok": not bool(vtx_final.get("live_market_enabled", False)) and len(settlements) == 3,
-            "live_market_enabled": bool(vtx_final.get("live_market_enabled", False)),
+            "ok": not bool(budget_final.get("live_market_enabled", False)) and len(settlements) == 3,
+            "live_market_enabled": bool(budget_final.get("live_market_enabled", False)),
             "settlements": settlements,
         }
 

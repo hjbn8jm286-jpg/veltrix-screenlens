@@ -100,7 +100,7 @@ class TestCongressusSuite(unittest.TestCase):
             app = hub.approve_install(req["request_id"], "human:alice", grant_capabilities=["search.query"])
             self.assertEqual(app["lifecycle_state"], "ACTIVE")
 
-            hub.set_plugin_budget("ext-mcp-search", max_calls=2, budget_id="vtx:plug:1")
+            hub.set_plugin_budget("ext-mcp-search", max_calls=2, budget_id="local:plug:1")
             r1 = hub.invoke(caller_app_id="v-mail", caller_agent_id="agent-1", plugin_id="ext-mcp-search", capability="search.query", payload={"q": "rsfa"})
             self.assertEqual(r1["result"]["hits"], ["rsfa"])
 

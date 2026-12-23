@@ -1,0 +1,108 @@
+{
+  "ok": true,
+  "phase5_ok": true,
+  "phase6_ok": true,
+  "mac_runtime_ok": true,
+  "phase5_gates": [
+    {
+      "gate": "compositio_preserves_members",
+      "ok": true
+    },
+    {
+      "gate": "compositio_rejects_permission_union",
+      "ok": true
+    },
+    {
+      "gate": "invoke_requires_owner_grant",
+      "ok": true
+    },
+    {
+      "gate": "invoke_requires_live_capability_grant",
+      "ok": true
+    },
+    {
+      "gate": "revoked_capability_grant_blocks_invoke",
+      "ok": true
+    },
+    {
+      "gate": "aurum_compose_refused",
+      "ok": true
+    },
+    {
+      "gate": "separation_blocks_unfinished_task",
+      "ok": true
+    },
+    {
+      "gate": "successio_gated_handoff_and_rollback",
+      "ok": true
+    },
+    {
+      "gate": "successio_refuses_keys_and_balance",
+      "ok": true
+    },
+    {
+      "gate": "successio_blocks_human_impersonation",
+      "ok": true
+    },
+    {
+      "gate": "genesis_non_inheritance_and_independent_certify",
+      "ok": true
+    },
+    {
+      "gate": "genesis_refuses_aurum",
+      "ok": true
+    },
+    {
+      "gate": "certamen_evidence_domain_gates_review_coexistence",
+      "ok": true
+    },
+    {
+      "gate": "freeze_blocks_phase5",
+      "ok": true
+    },
+    {
+      "gate": "phase5_persistence_reload",
+      "ok": true
+    }
+  ],
+  "phase6_gates": [
+    {
+      "gate": "cognitio_pluralis_keeps_dissent",
+      "ok": true
+    },
+    {
+      "gate": "decision_review_hash_chain_and_tamper",
+      "ok": true
+    },
+    {
+      "gate": "shared_cognition_grant_revoke_and_secret_refusal",
+      "ok": true
+    },
+    {
+      "gate": "freeze_blocks_phase6",
+      "ok": true
+    },
+    {
+      "gate": "phase6_persistence_reload",
+      "ok": true
+    }
+  ],
+  "mac_gates": [
+    {
+      "gate": "local_vid",
+      "ok": true
+    },
+    {
+      "gate": "local_bridge",
+      "ok": true
+    },
+    {
+      "gate": "local_multitrack",
+      "ok": true
+    }
+  ],
+  "fingerprint": "3feabc32e771f6a2f1aa531f0619ee55d76005fffac5c8e7a79f40afe80f801d",
+  "production_clearance": false,
+  "platform": "macos",
+  "note": "Local Mac acceptance. Remote WAN bridge and remote LiveKit remain awaiting user config. Not production clearance."
+}
